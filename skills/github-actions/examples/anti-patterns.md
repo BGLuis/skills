@@ -13,7 +13,7 @@ Never produce these. Each one comes with what it costs and the fix. The "Detecte
 | 7 | `AWS_SECRET_ACCESS_KEY` in repo secrets | long-lived key, broad blast radius | OIDC role + `id-token: write` on one job | manual |
 | 8 | Cache restore in a release job | cache poisoning into published artifacts | no cache in release/publish jobs | zizmor `cache-poisoning` |
 | 9 | `on: pull_request: paths: [...]` on a **required** check | PRs that don't touch those paths can never merge (check stays pending) | job-level `paths-filter` + always-run aggregate job | manual |
-| 10 | `cancel-in-progress: true` with `group: ${{ github.workflow }}` only | a push to any branch cancels the others; main deploys get cancelled | group on `github.ref`; cancel only on `pull_request` | zizmor `concurrency-limits` (partial) |
+| 10 | `cancel-in-progress: true` with `group: ${{ github.workflow }}` only | a push to any branch cancels the others; main deploys get cancelled | group on the PR number, or `github.run_id` outside PRs (`references/performance-cost.md` §3) | zizmor `concurrency-limits` (partial) |
 | 11 | lint / typecheck / test / build as 4 jobs, each re-running checkout + setup + install | 4× setup time and 4 billable minutes for ~1 minute of work | one job; `parallel:` for the independent checks | measure |
 | 12 | Test matrix `[22, 24, 26] × [ubuntu, windows, macos]` on every PR | 9 VMs, macOS at 10× price | ship version on Linux for PRs, full matrix on main/nightly | manual |
 | 13 | No `timeout-minutes` | a hang burns 6 h | 2–3× the normal duration | manual |
@@ -31,6 +31,7 @@ Never produce these. Each one comes with what it costs and the fix. The "Detecte
 | 25 | `id-token: write` on the job that runs `cargo build` / `uv build` / `npm run build` | build scripts and plugins of dependencies can mint the token that signs provenance or assumes the cloud role | build with `contents: read`, sign or deploy in a second job that downloads the artifact (`release-oidc.md`) | manual |
 | 26 | Workflow-level `cancel-in-progress: true` on a workflow whose jobs are gated by `if:` on a label or comment | a run that will skip every job still cancels the one doing the work | make `cancel-in-progress` an expression with the same condition (`binary-app.md`) | manual |
 | 27 | One job with `packages: write` / `id-token: write` for both `pull_request` and `push` | every same-repo PR runs with publishing rights | one read-only job for PRs, one publishing job for the other events (`docker-build-push.md`) | zizmor `excessive-permissions` (partial) |
+| 28 | `group: ${{ github.workflow }}-${{ github.ref }}` + `cancel-in-progress: false` on pushes to `main` | a group keeps one pending run: each new push cancels the waiting one, so some commits on `main` never run CI | `github.event.pull_request.number \|\| github.run_id` as the group key | `gh run list --branch main --status cancelled` |
 
 ## The naive workflow the bench started from
 

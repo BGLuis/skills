@@ -38,9 +38,12 @@ First decide **which event runs which job**: release builds, packaging and the O
 - **`concurrency`**: cancel superseded PR runs, but not runs on main:
   ```yaml
   concurrency:
-    group: ${{ github.workflow }}-${{ github.ref }}
-    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+    cancel-in-progress: true
   ```
+  Outside a PR the group is the run id, which is unique, so nothing is ever cancelled or queued there.
+  - **`group: …-${{ github.ref }}` with `cancel-in-progress: false` on main is not enough.** It protects the run in progress, but a group holds one *pending* run, and the next push replaces it. Seen on 2026-12-02 in two public repos with that shape: 32 and 35 of the last 100 push runs on `main` were cancelled, and the 12 sampled (6 per repo) had run zero jobs. A commit that was never tested hides which merge broke the build. uv, ruff, vite, zed, ghostty and Ladybird key non-PR runs by commit or run.
+  - The per-ref group is still a valid choice when minutes matter more than a verdict per commit (private repo, many merges a day). Say so in a comment: only the newest pending commit gets tested.
   For deploys, use a fixed group (`deploy-production`) with `cancel-in-progress: false`. Add `queue: max` to process every deploy in order instead of replacing the pending one; it cannot be combined with `cancel-in-progress: true`.
 - **Path filtering, the correct way.** `on.push.paths` / `on.pull_request.paths` skips the **whole workflow**, and a required status check from a skipped workflow stays **Pending forever**, which blocks the merge. Use these instead:
   - `on.paths` **only** for workflows that are not required checks (docs build, release notes), or

@@ -19,7 +19,7 @@ Severity: 🔴 security/correctness · 🟠 cost/speed · 🟡 maintainability.
 | 9 | Actions targeting the deprecated Node 20 runtime (`checkout@v4`, `cache@v4`, `setup-node@v4`, `setup-python@v5`, `setup-go@v5`, `upload-artifact@v4`…), forced onto Node 24 | 🟠 | run log: `being forced to run on Node.js 24`; `references/versions.md` |
 | 10 | Required check comes from a workflow with `on.paths`, so it stays pending when skipped | 🔴 | manual |
 | 11 | `if:` pitfalls: `if: \|` block that is always true, `a && b \|\| c` with falsy `b`, `contains()` on a string | 🔴 | zizmor `unsound-condition`, `unsound-ternary`, `unsound-contains` |
-| 12 | No `concurrency` on PR workflows, or `cancel-in-progress: true` that also cancels main/deploys | 🟠 | zizmor `concurrency-limits` |
+| 12 | No `concurrency` on PR workflows, `cancel-in-progress: true` that also cancels main/deploys, or a per-ref group whose pending runs on main replace each other | 🟠 | zizmor `concurrency-limits` |
 | 13 | No `timeout-minutes` (default 360) | 🟠 | manual |
 | 14 | Many short jobs sharing the same setup (each rounds up to 1 billable minute) | 🟠 | measure (§2) |
 | 15 | No dependency cache, a cache that silently misses (subdirectory lockfile), or a key without `hashFiles` | 🟠 | step log: `Cache not found`, `Dependencies file is not found` |
