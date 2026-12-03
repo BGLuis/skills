@@ -50,30 +50,27 @@ def extract_compatibility_from_markdown(text: str) -> str | None:
 
 
 def resolve_closure(graph: dict[str, list[str]], skill: str) -> list[str]:
-    """Return transitive dependencies of `skill` in breadth-first order, detecting cycles."""
+    """Return the transitive dependencies of `skill`, without `skill` itself.
+
+    Skills may require each other: resolve-issues has its work reviewed by
+    review-pull-requests, which reads the issues with a script of resolve-issues.
+    """
     if skill not in graph:
         raise ValueError(f"unknown skill: {skill!r}")
 
     ordered: list[str] = []
-    visiting: set[str] = set()
-    visited: set[str] = set()
+    visited = {skill}
 
     def dfs(node: str) -> None:
         for dep in graph[node]:
             if dep not in graph:
                 raise ValueError(f"skill {node!r} depends on unknown skill {dep!r}")
-            if dep == skill or dep in visiting:
-                raise ValueError(f"dependency cycle involving {node!r} -> {dep!r}")
             if dep not in visited:
-                visiting.add(dep)
-                dfs(dep)
-                visiting.remove(dep)
                 visited.add(dep)
+                dfs(dep)
                 ordered.append(dep)
 
-    visiting.add(skill)
     dfs(skill)
-    visiting.remove(skill)
     return ordered
 
 

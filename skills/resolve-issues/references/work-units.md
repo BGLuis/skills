@@ -16,7 +16,8 @@ Apply in order; the first rule that matches decides.
 
 1. **An epic or a story with sub-issues** is one unit. Every open sub-issue goes in, in the work
    order `issue_context.py` printed (each one after the siblings that block it). A sub-issue that
-   waits for an open issue outside the tree is left out and named in the report.
+   waits for an open issue outside the tree, or lives in another repository, is left out together
+   with whatever waits for it, and named in the report.
 2. **Issues with the same root cause** are one unit. The test: fixing the cause of one makes the
    acceptance criteria of the other hold too. Sharing a file, a module, or a symptom is not enough
    — two slow screens can be slow for unrelated reasons.
@@ -54,9 +55,10 @@ Closes #N
 - **One issue:** one commit per logical change; the last one carries `Closes #N`, the earlier ones
   `Refs #N`.
 - **Epic or story:** one commit per sub-issue, in work order, each with `Closes #<sub-issue>` and
-  `Refs #<epic>`. The epic itself is closed (`Closes #<epic>` in the last commit) only when every
-  sub-issue is in the branch and the epic's own Definition of Done holds; otherwise it stays
-  `Refs`.
+  `Refs #<epic>`. A sub-issue that has its own sub-issues gets a commit only when it has work of
+  its own; otherwise the commit of its last sub-issue closes it too. The epic itself is
+  closed (`Closes #<epic>` in the last commit) only when every sub-issue is in the branch and the
+  epic's own Definition of Done holds; otherwise it stays `Refs`.
 - **Same root cause:** one commit for the cause, with one `Closes` line per issue.
 
 `Closes` closes the issue when the commit reaches the default branch, so it goes only on the commit
@@ -86,6 +88,8 @@ A delegated agent cannot ask the user anything, so the plan gate stays with you:
    of step 6 holds, stop after the plan and return it without writing code.*
 3. You collect the reports, relay every returned plan to the user, and resume those units once the
    user answers.
+4. You run step 10 for each unit: you start the reviewers, send the findings back to the agent that
+   implemented the unit, and keep the ledger. Reviews of different units can run in parallel.
 
 Without parallel agents, work the units one after another in the same order. Leave the worktrees
 in place for the user to review; the report names each path, and `git worktree remove <path>`
