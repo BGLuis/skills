@@ -56,6 +56,7 @@ Numbers are from the bench repo (public runners, 2026-09-23): cold, 2 warm and 1
 | `references/security.md` | any workflow with secrets, deploys, releases, fork PRs, third-party actions; any security review |
 | `references/triggers.md` | the project ships binaries, apps or packages; a workflow has several triggers or branches; any review (count runs before minutes) |
 | `references/performance-cost.md` | CI is slow or expensive; choosing runners, job layout, matrix, filters, parallel steps, sharding, merge queue |
+| `references/binary-profiles.md` | the project ships a binary that is too large or too slow to build: Cargo profiles, LTO, strip, native libraries, APK size |
 | `references/caching.md` | adding or debugging a cache; cache misses; the 10 GB limit; Docker layer cache |
 | `references/checkout-and-git.md` | monorepos, history needed (tags, changelog), LFS, slow checkout |
 | `references/reuse.md` | composite actions, reusable workflows, `$/` self-repository refs |

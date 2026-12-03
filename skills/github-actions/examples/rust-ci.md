@@ -62,6 +62,7 @@ jobs:
 
 - The bench also ran `cargo build --release --locked` in this job, to compare with the naive layout. Only keep it on PRs if you ship the artifact from the PR. It compiles every dependency a second time with a different profile.
 - Subdirectory crate: `workspaces: <dir>` on rust-cache and `defaults.run.working-directory: <dir>` (the bench's `rust-opt.yml`).
+- Slow compile or link: `debug = "line-tables-only"` in `[profile.dev]`, and never run the tests with a profile that has fat LTO (`references/binary-profiles.md` §1).
 - Large test suites: `cargo nextest run` (install it with `taiki-e/install-action` pinned by SHA) runs tests in parallel per process and supports `--partition count:N/M` for sharding across jobs.
 - Several jobs that need the same dependencies (for example a matrix over features): set the same `shared-key` so they share one cache instead of one per job.
 
