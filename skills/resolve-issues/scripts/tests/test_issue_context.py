@@ -31,8 +31,9 @@ def issue(number, state="OPEN", **fields):
             "closedByPullRequestsReferences": [], "comments": [], **fields}
 
 
-def ref(number, state="OPEN"):
-    return {"number": number, "title": f"Issue {number}", "state": state}
+def ref(number, state="OPEN", repo="o/r"):
+    return {"number": number, "title": f"Issue {number}", "state": state,
+            "url": f"https://github.com/{repo}/issues/{number}"}
 
 
 def pr_ref(number):
@@ -75,13 +76,68 @@ class IssueContextTest(unittest.TestCase):
                                      "1")
         self.assertIn("1. #3 Issue 3 (OPEN)\n", out)
 
-    def test_cycle_and_outside_blocker_are_flagged(self):
-        epic = issue(1, subIssues={"nodes": [ref(2), ref(3)]})
-        children = [issue(2, blockedBy={"nodes": [ref(3), ref(9)]}),
-                    issue(3, blockedBy={"nodes": [ref(2)]})]
+    def test_cycle_names_only_its_members_and_what_waits_for_it_is_left_out(self):
+        epic = issue(1, subIssues={"nodes": [ref(2), ref(3), ref(4)]})
+        children = [issue(2, blockedBy={"nodes": [ref(3)]}),
+                    issue(3, blockedBy={"nodes": [ref(2)]}),
+                    issue(4, blockedBy={"nodes": [ref(3)]})]
         _, out, _ = self.run_with([epic, *children], "1")
-        self.assertIn("blocked-by cycle among sub-issues #2, #3", out)
-        self.assertIn("sub-issue #2 waits for open #9, outside this tree", out)
+        self.assertIn("blocked-by cycle among sub-issues #2, #3\n", out)
+        self.assertIn("- #4 Issue 4 (OPEN) — left out: waits for #3, not in this order", out)
+
+    def test_outside_blocker_leaves_out_the_sub_issue_and_its_dependents(self):
+        epic = issue(1, subIssues={"nodes": [ref(2), ref(3), ref(4)]})
+        children = [issue(2, blockedBy={"nodes": [ref(9)]}),
+                    issue(3, blockedBy={"nodes": [ref(2)]}), issue(4)]
+        _, out, _ = self.run_with([epic, *children], "1")
+        self.assertIn("1. #4 Issue 4 (OPEN)\n- #2 Issue 2 (OPEN) — left out: waits for open #9, "
+                      "outside this tree\n- #3 Issue 3 (OPEN) — left out: waits for #2", out)
+        self.assertNotIn("⚠️", out)
+
+    def test_nothing_workable_is_flagged(self):
+        epic = issue(1, subIssues={"nodes": [ref(2)]})
+        _, out, _ = self.run_with([epic, issue(2, blockedBy={"nodes": [ref(9)]})], "1")
+        self.assertIn("every open sub-issue is left out", out)
+
+    def test_open_sub_issues_come_with_their_body_and_comments(self):
+        epic = issue(1, subIssues={"nodes": [ref(2), ref(3, "CLOSED")]})
+        child = issue(2, comments=[{"author": {"login": "ana"}, "createdAt": "2026-01-02T00:00:00Z",
+                                    "body": "Scope changed."}])
+        _, out, _ = self.run_with([epic, child], "1")
+        self.assertIn("Body of 2.", out)
+        self.assertIn("Scope changed.", out)
+
+    def test_open_pull_request_of_a_sub_issue_is_flagged_on_the_epic(self):
+        epic = issue(1, subIssues={"nodes": [ref(2)]})
+        child = issue(2, closedByPullRequestsReferences=[pr_ref(40)])
+        _, out, _ = self.run_with([epic, child], "1", prs=[{"number": 40, "state": "OPEN"}])
+        self.assertIn("sub-issue #2: pull request #40 already closes this issue", out)
+
+    def test_sub_issue_of_another_repository_is_not_read_as_a_local_number(self):
+        epic = issue(1, subIssues={"nodes": [ref(5, repo="o/other"), ref(6), ref(5)]})
+        local = [issue(5, body="Local five."),
+                 issue(6, blockedBy={"nodes": [ref(5, repo="o/other")]})]
+        _, out, _ = self.run_with([epic, *local], "1")
+        self.assertIn("1. #5 Issue 5 (OPEN)\n", out)
+        self.assertIn("- o/other#5 Issue 5 (OPEN) — left out: it lives in another repository", out)
+        self.assertIn("- #6 Issue 6 (OPEN) — left out: waits for o/other#5", out)
+        self.assertEqual(out.count("Local five."), 1)
+
+    def test_nested_sub_issues_come_before_their_parent_and_after_its_blockers(self):
+        epic = issue(1, subIssues={"nodes": [ref(2), ref(3)]})
+        tree = [issue(2, subIssues={"nodes": [ref(4)]}, blockedBy={"nodes": [ref(3)]}),
+                issue(3), issue(4)]
+        _, out, _ = self.run_with([epic, *tree], "1")
+        self.assertIn("1. #3 Issue 3 (OPEN)\n2. #4 Issue 4 (OPEN) — after #3\n"
+                      "3. #2 Issue 2 (OPEN) — after #3, #4\n", out)
+        self.assertIn("Body of 4.", out)
+
+    def test_parent_blocked_by_its_own_sub_issue_is_not_a_cycle(self):
+        epic = issue(1, subIssues={"nodes": [ref(2)]}, blockedBy={"nodes": [ref(2)]})
+        story = issue(2, subIssues={"nodes": [ref(3), ref(4)]}, blockedBy={"nodes": [ref(3)]})
+        _, out, _ = self.run_with([epic, story, issue(3), issue(4)], "1")
+        self.assertIn("1. #3 Issue 3 (OPEN)\n2. #4 Issue 4 (OPEN)\n3. #2 Issue 2", out)
+        self.assertNotIn("⚠️", out)
 
     def test_open_blocker_stops_the_work_and_closed_one_does_not(self):
         _, out, _ = self.run_with([issue(1, blockedBy={"nodes": [ref(7), ref(8, "CLOSED")]})], "1")
@@ -117,6 +173,24 @@ class IssueContextTest(unittest.TestCase):
                                        "-R", "x/y", "--gh", str(self.gh)])
         self.assertEqual(code, 0, err.getvalue())
         self.assertIn("# #3 Issue 3", out.getvalue())
+
+    def test_link_to_a_comment_is_read_as_its_issue(self):
+        code, out, _ = self.run_with([issue(3)], "https://github.com/o/r/issues/3#issuecomment-9")
+        self.assertEqual(code, 0)
+        self.assertIn("# #3 Issue 3", out)
+
+    def test_pull_request_number_is_refused(self):
+        pull = issue(8, url="https://github.com/o/r/pull/8")
+        code, _, err = self.run_with([pull], "8")
+        self.assertEqual(code, 1)
+        self.assertIn("#8 is a pull request, not an issue", err)
+
+    def test_missing_gh_is_an_error_message(self):
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = issue_context.main(["issue_context", "1", "--gh", str(self.tmp / "absent")])
+        self.assertEqual(code, 1)
+        self.assertIn("did not run", err.getvalue())
 
     def test_relations_between_the_given_issues(self):
         issues = [issue(1, parent=ref(9)), issue(2, parent=ref(9)),
