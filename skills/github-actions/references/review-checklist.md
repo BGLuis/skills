@@ -36,6 +36,7 @@ Severity: 🔴 security/correctness · 🟠 cost/speed · 🟡 maintainability.
 | 26 | No workflow lockfile where the repo could adopt one: the actions called *inside* third-party actions stay on mutable tags | 🟡 | `.github/workflows/actions.lock` missing; `gh actions-lock` |
 | 27 | Build and signing in the same job: third-party build code runs with `id-token: write` | 🟠 | manual (`examples/release-oidc.md`) |
 | 28 | Logic or `${{ }}` inside `parallel:` steps, which actionlint does not lint | 🟡 | manual (§2) |
+| 29 | Release that publishes binaries nobody executed, or whose workflow only ever runs on the tag | 🟠 | manual (`examples/binary-app.md`, `references/triggers.md` §4) |
 
 ## 2. Commands
 

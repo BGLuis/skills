@@ -81,6 +81,23 @@ jobs:
     # ... the release matrix, publishing to a "nightly" pre-release only
 ```
 
+### Rehearse the release
+
+A release workflow that only runs on tags finds its broken target on release day. Run the same build on a schedule, with publishing still gated on the tag:
+
+```yaml
+on:
+  push:
+    tags: ['v*.*.*']
+  schedule:
+    - cron: '23 3 * * 1' # weekly rehearsal: builds and smoke-tests every target, publishes nothing
+  workflow_dispatch:
+```
+
+- Every job after the build needs `if: github.ref_type == 'tag'` (`examples/binary-app.md` already has it), and the build needs `if: github.event_name != 'schedule' || github.repository == 'owner/repo'` so forks don't run it.
+- Count the cost first (§5). The 4-target matrix of `examples/binary-app.md` is about 105 Linux-equivalent minutes: about 450 a month weekly, about 3,200 nightly. Go nightly only on a public repo or with the `changed` job above.
+- xerj runs its 8-target matrix this way every night. It replaced a run on every push to `main`, which had starved PR CI of runners.
+
 ## 5. Count the runs before optimizing the minutes
 
 In every review of a project that builds binaries, produce this table first:
