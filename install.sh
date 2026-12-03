@@ -41,8 +41,8 @@ skill_deps() {
   case "$1" in
     technical-report) echo "technical-diagrams" ;;
     technical-issues) echo "technical-report technical-diagrams" ;;
-    resolve-issues) echo "technical-report technical-diagrams" ;;
-    resolve-pull-requests) echo "technical-report technical-diagrams resolve-issues" ;;
+    resolve-issues) echo "technical-report technical-diagrams review-pull-requests" ;;
+    resolve-pull-requests) echo "technical-report technical-diagrams resolve-issues review-pull-requests" ;;
     review-pull-requests) echo "technical-report technical-diagrams resolve-issues" ;;
   esac
 }

@@ -1,6 +1,6 @@
 ---
 name: review-pull-requests
-description: Reviews an open GitHub pull request and judges whether it fits the project — its architecture, conventions, ADRs, and the issue it claims to close — and whether it is correct, tested, safe, and worth merging. Reads every changed line; checks its claims against the code; flags deprecated APIs, outdated, yanked, or vulnerable dependencies, and use against the docs of the installed version; runs checks and probes in an isolated worktree, reading an outside contributor's build and CI changes first; and drafts one review (summary, labeled inline comments) validated against the live diff and posted only after user approval. Also re-reviews after the author pushes. Use when the user asks to review, check, evaluate, or critique a pull request, or whether it can be merged. Do NOT use to fix a pull request's feedback (that is resolve-pull-requests), to resolve an issue (resolve-issues), or for platforms other than GitHub. Requires resolve-issues, technical-report, and technical-diagrams.
+description: Reviews an open GitHub pull request and judges whether it fits the project — its architecture, conventions, ADRs, and the issue it claims to close — and whether it is correct, tested, safe, and worth merging. Reads every changed line; checks its claims; flags deprecated APIs, outdated, yanked, or vulnerable dependencies, and use against the docs of the installed version; runs checks and probes in an isolated worktree, reading an outside contributor's build and CI changes first; and drafts one review (summary, labeled inline comments) validated against the live diff and posted only after user approval. Also re-reviews after a push, and reviews an unpushed local branch. Use when the user asks to review, check, evaluate, or critique a pull request, or whether it can be merged. Do NOT use to fix a pull request's feedback (that is resolve-pull-requests), to resolve an issue (resolve-issues), or for platforms other than GitHub. Requires resolve-issues, technical-report, and technical-diagrams.
 compatibility: "Requires skills: resolve-issues, technical-report, technical-diagrams"
 ---
 
@@ -22,6 +22,11 @@ user** which skill is missing so they can install it (for example
 
 Posting a review is public and permanent: **nothing is posted until the user approves the exact
 draft**, in this session, for this pull request.
+
+**A local branch with no pull request** — the review the resolve-issues skill asks for, or one the
+user asks for before pushing — follows `references/local-branch.md`, which says what replaces each
+step below. That review ends in a report to whoever asked. It uses only the script and the
+references of the resolve-issues skill, and never starts that skill's workflow.
 
 ## 0. Preconditions
 

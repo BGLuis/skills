@@ -1,22 +1,25 @@
 ---
 name: resolve-issues
-description: Resolves GitHub issues end to end — one issue, several, or an epic with its sub-issues. Reads each issue with its comments, parent, sub-issues, blockers, and closing pull requests; groups the work by root cause; researches with the technical-report method (code precedents, installed version, docs via Context7/official site/changelog); turns the acceptance criteria into checks before coding; implements the minimum change; verifies every criterion; and commits locally, one branch per work unit and one commit per issue, without pushing. Use when the user asks to resolve, fix, implement, work on, or close an issue or a list of issues, or to plan an issue's implementation. Do NOT use to create or file issues (that is technical-issues), to write a report file (technical-report), to triage or close issues without code, to fix the review comments, CI, or conflicts of an open pull request (resolve-pull-requests), or for trackers other than GitHub. Requires technical-report and technical-diagrams.
-compatibility: "Requires skills: technical-report, technical-diagrams"
+description: Resolves GitHub issues end to end — one issue, several, or an epic with its sub-issues. Reads each issue with its comments, parent, sub-issues, blockers, and closing pull requests; groups the work by root cause; researches with the technical-report method (code precedents, docs of the installed version); turns the acceptance criteria into checks before coding; implements the minimum change; verifies every criterion; commits locally, one branch per work unit, without pushing; and has a subagent review it until no finding is left. Use when the user asks to resolve, fix, implement, work on, or close an issue or a list of issues, or to plan an issue's implementation. Do NOT use to create or file issues (that is technical-issues), to write a report file (technical-report), to triage or close issues without code, to fix the review comments, CI, or conflicts of an open pull request (resolve-pull-requests), or for trackers other than GitHub. Requires review-pull-requests, technical-report, and technical-diagrams.
+compatibility: "Requires skills: review-pull-requests, technical-report, technical-diagrams"
 ---
 
 # Resolve Issues
 
 An issue is resolved when every acceptance criterion holds and was checked in this session, the
-change follows what the installed version of each dependency documents, and the work sits in
-local commits the user can review before anything leaves the machine. Nothing here is pushed,
-opened, or commented on GitHub unless the user asks for it.
+change follows what the installed version of each dependency documents, an independent reviewer
+has no finding left, blocking or not, and the work sits in local commits the user can review
+before anything leaves the machine. Nothing here is pushed, opened, or commented on GitHub unless
+the user asks for it.
 
 This skill **depends on the technical-report skill** (which itself depends on
 **technical-diagrams**) for its research method (`references/research.md` there) and its
-measurement protocol (`references/performance-measurement.md`). Load them first. If either skill
-is not installed or cannot be loaded, **stop and tell the user** which skill is missing so they
-can install it (for example `install.sh --skill resolve-issues` or
-`npx skills add BGLuis/skills --skill resolve-issues --skill technical-report --skill technical-diagrams`).
+measurement protocol (`references/performance-measurement.md`). Load them first. It also depends
+on the **review-pull-requests skill** for step 10: check now that it is installed, but leave
+loading it to the reviewer. If any of these skills is not installed or cannot be loaded, **stop
+and tell the user** which skill is missing so they can install it (for example
+`install.sh --skill resolve-issues` or
+`npx skills add BGLuis/skills --skill resolve-issues --skill review-pull-requests --skill technical-report --skill technical-diagrams`).
 
 ## 0. Preconditions
 
@@ -52,11 +55,16 @@ python3 <skill-directory>/scripts/issue_context.py <N> [<N> ...] [-R owner/repo]
 ```
 
 It prints, per issue, the body, the comments, the parent, the blockers, the pull requests that
-close it, the sub-issues in the order they can be worked, and the **Flags**. Read all of it — the
-comments often change the scope. Then:
+close it, and the **Flags**; for an epic, also the whole tree of sub-issues in the order they can
+be worked and the full context of each open one. Read all of it — the comments often change the
+scope. An epic's output is long: write it to a file outside the repository and read it in parts.
+Then:
 
 - **A flag is a stop.** A closed issue, an open blocker, an open pull request that already closes
-  the issue, or a blocked-by cycle: tell the user what the flag says and ask before going on.
+  the issue or one of its sub-issues, or a blocked-by cycle: tell the user what the flag says and
+  ask before going on.
+- **A sub-issue marked *left out* is not a stop.** It waits for an open issue outside the tree, or
+  lives in another repository: work the numbered ones, and name the others in the report.
 - **Re-read the issue against the code.** Open every `file:line` it cites at `HEAD`. A line that
   moved is followed to where it went; code that changed since the issue's base commit is read
   again. If the defect no longer reproduces or the feature already exists, report it with the
@@ -153,12 +161,21 @@ and tell the user.
 ## 9. Commit
 
 Commit on the unit's branch with the format of step 1, or the defaults in
-`references/work-units.md`: one commit per issue (per sub-issue in an epic, in work order), each
-titled `type(scope): subject (#N)`, its body saying why, and the closing keyword the repository
-uses. Never commit scratch files, logs, or drafts. **Do not push, open a pull request, or comment
-on the issue** unless the user asks.
+`references/work-units.md`: the commits of the table in step 3 (in an epic, one per sub-issue, in
+work order), each titled `type(scope): subject (#N)`, its body saying why, and the closing keyword
+the repository uses. Never commit scratch files, logs, or drafts. **Do not push, open a pull
+request, or comment on the issue** unless the user asks.
 
-## 10. Report to the user
+## 10. Independent review
+
+Follow `references/review-loop.md`. Start a new subagent that did not write the change, with the
+review-pull-requests skill in its local-branch mode, on the unit's head commit. Answer every
+finding it returns, blocking or not; run step 8 again; commit; and start another round with a new
+subagent. **The unit is finished only when a reviewer returns `CLEAN` for the current head.** After
+five rounds without one, ask the user whether to continue and for how many more rounds. If the loop
+ends without a `CLEAN`, the unit is not finished, and the report says why.
+
+## 11. Report to the user
 
 In the language of the conversation, per work unit, following `references/verification.md`
 (Report):
@@ -166,5 +183,7 @@ In the language of the conversation, per work unit, following `references/verifi
 - the branch, its worktree path when there is one, and its commits;
 - each criterion with the check that ran and its result: ✅ met, ❌ failed, or not verified, with why;
 - the sources consulted with their version, and each divergence between the issue and the docs;
-- related issues found and not handled, and the follow-ups;
+- the review: the rounds, each finding with its answer, and the SHA the last reviewer found clean —
+  or, when there is none, that the unit is **not finished** and what is open;
+- related issues found and not handled, the sub-issues left out, and the follow-ups;
 - what is left for the user: the review, the push, the pull request.

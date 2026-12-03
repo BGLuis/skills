@@ -77,6 +77,7 @@ One block per work unit, in the language of the conversation:
 
 - Sources: F1 `pg-query-stream` 4.7.0 (official doc); precedent `src/api/audit/stream.ts:15-48`
 - ⚠️ Divergence: the issue suggested `res.write` per row; the docs recommend `pipeline` for backpressure [F1]
+- Review: 2 rounds · round 1: 1 blocking (fixed), 1 non-blocking (declined, accepted) · round 2: CLEAN at `d4e5f6a`
 - Related, not handled: #150 (same module, different cause)
 - Follow-ups: the audit export has the same N+1 (`src/api/audit/handler.ts:30`) — file with technical-issues?
 - Not verified: criterion 4 (production)
