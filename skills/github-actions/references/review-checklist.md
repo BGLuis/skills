@@ -19,7 +19,7 @@ Severity: 🔴 security/correctness · 🟠 cost/speed · 🟡 maintainability.
 | 9 | Actions targeting the deprecated Node 20 runtime (`checkout@v4`, `cache@v4`, `setup-node@v4`, `setup-python@v5`, `setup-go@v5`, `upload-artifact@v4`…), forced onto Node 24 | 🟠 | run log: `being forced to run on Node.js 24`; `references/versions.md` |
 | 10 | Required check comes from a workflow with `on.paths`, so it stays pending when skipped | 🔴 | manual |
 | 11 | `if:` pitfalls: `if: \|` block that is always true, `a && b \|\| c` with falsy `b`, `contains()` on a string | 🔴 | zizmor `unsound-condition`, `unsound-ternary`, `unsound-contains` |
-| 12 | No `concurrency` on PR workflows, or `cancel-in-progress: true` that also cancels main/deploys | 🟠 | zizmor `concurrency-limits` |
+| 12 | No `concurrency` on PR workflows, `cancel-in-progress: true` that also cancels main/deploys, or a per-ref group whose pending runs on main replace each other | 🟠 | zizmor `concurrency-limits` |
 | 13 | No `timeout-minutes` (default 360) | 🟠 | manual |
 | 14 | Many short jobs sharing the same setup (each rounds up to 1 billable minute) | 🟠 | measure (§2) |
 | 15 | No dependency cache, a cache that silently misses (subdirectory lockfile), or a key without `hashFiles` | 🟠 | step log: `Cache not found`, `Dependencies file is not found` |
@@ -36,6 +36,10 @@ Severity: 🔴 security/correctness · 🟠 cost/speed · 🟡 maintainability.
 | 26 | No workflow lockfile where the repo could adopt one: the actions called *inside* third-party actions stay on mutable tags | 🟡 | `.github/workflows/actions.lock` missing; `gh actions-lock` |
 | 27 | Build and signing in the same job: third-party build code runs with `id-token: write` | 🟠 | manual (`examples/release-oidc.md`) |
 | 28 | Logic or `${{ }}` inside `parallel:` steps, which actionlint does not lint | 🟡 | manual (§2) |
+| 29 | Release that publishes binaries nobody executed, or whose workflow only ever runs on the tag | 🟠 | manual (`examples/binary-app.md`, `references/triggers.md` §4) |
+| 30 | A matrix job that an `if:` can skip is a required check: its expanded names never report, so the PR stays pending | 🔴 | job list of a run that skipped it: the raw `${{ matrix.* }}` name |
+| 31 | No audit of the application's dependencies, or one that blocks every PR when an advisory is published | 🟡 | manual (`references/security.md` §4) |
+| 32 | Tests or type checks narrowed to the changed files without their dependents, or no full run on `main`/merge queue | 🔴 | manual (`references/performance-cost.md` §3) |
 
 ## 2. Commands
 

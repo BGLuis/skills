@@ -31,8 +31,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   # PRs prove the image builds, with a read-only token: no registry, no signing.
@@ -61,6 +61,11 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # One publish per ref, in order: an older build must not overwrite the branch tag of a newer one.
+    concurrency:
+      group: publish-${{ github.ref }}
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: read           # checkout
       packages: write          # push to ghcr.io

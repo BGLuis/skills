@@ -87,6 +87,22 @@ Also forbidden: writing untrusted data into `$GITHUB_ENV` or `$GITHUB_PATH` (ziz
 - Pin container images (`container:`, `services:`) by digest.
 - zizmor's online audits (`impostor-commit`, `known-vulnerable-actions`, `stale-action-refs`, `ref-confusion`, `ref-version-mismatch`) need a token and are skipped by `--offline`: `zizmor --gh-token "$(gh auth token)" .`. Pass the repository root, not `.github/workflows`: only then are composite actions (`action.yml`) and `.github/dependabot.yml` audited too.
 
+### Audit the application's dependencies
+
+Pins and lockfiles protect the workflow. The application's own lockfile needs an audit too:
+
+| Stack | Command | Notes |
+|---|---|---|
+| Rust | `cargo deny check` (`examples/rust-ci.md`) | advisories, licenses, banned crates and sources, configured in `deny.toml`. `cargo audit` covers advisories only |
+| Go | `govulncheck ./...` | reports only vulnerabilities your code can reach |
+| npm | `npm audit --omit=dev --audit-level=high` | pnpm and yarn have their own `audit` |
+| Python | `pip-audit` | feed it an exported requirements file when the project uses uv |
+
+- **Run it when the lockfile changes and on a schedule, not on every PR.** An advisory published today would otherwise turn every open PR red for something none of them touched. The schedule is what finds new advisories in old dependencies.
+- Keep it in its own workflow, so `on.paths` is safe: it must not be a required check.
+- Fail on vulnerabilities. Print unmaintained or yanked crates without failing: a gate that is red for reasons nobody can act on gets ignored, then disabled (that is xerj's policy).
+- Every ignored advisory needs a reason next to it in the config file.
+
 ## 5. Credentials in the workspace
 
 - `actions/checkout` persists the token for later `git` commands (**`persist-credentials: true` is the default**). Set **`persist-credentials: false`** unless a later step pushes. Otherwise a later step or an uploaded artifact that includes `.git` can leak the token (zizmor `artipacked`). Since v6 the token lives in a file under `$RUNNER_TEMP`, not `.git/config`, but it is still readable by every step.

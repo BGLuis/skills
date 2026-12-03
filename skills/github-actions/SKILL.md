@@ -27,9 +27,9 @@ Act as a Platform Engineer. Every workflow you write or review must satisfy, in 
 - No `pull_request_target`/`workflow_run` that checks out or executes PR code. For write access on PRs, use the split in `examples/pr-privileged-split.md`.
 - OIDC (`id-token: write` on one job, never the job that runs the build) for cloud and registry credentials, and trusted publishing for PyPI/npm. Production deploys go through an `environment:` with reviewers.
 - No cache restores in release, publish or privileged jobs: `cache-mode: none` on those jobs. Never set `cache-mode: write` on a low-trust trigger. The one exception is a continuous image pushed from the default branch, which may read the layer cache that only default-branch runs write (`examples/docker-build-push.md`).
-- Release builds (release profile, signing, packaging, every OS/arch target, publishing) run only on tags, `release`, `workflow_dispatch` or `schedule`. Never on `pull_request`, and on `push` to a branch only when the product really ships a build per commit. PRs get the cheapest build that proves the code compiles (`references/triggers.md` §1).
+- Release builds (release profile, signing, packaging, every OS/arch target, publishing) run only on tags, `release`, `workflow_dispatch` or `schedule`. Never on `pull_request`, and on `push` to a branch only when the product really ships a build per commit. PRs get the cheapest build that proves the code compiles (`references/triggers.md` §1 and the steps in §6).
 - `timeout-minutes` on every job (the default is 360).
-- `concurrency` on every PR workflow: `group: ${{ github.workflow }}-${{ github.ref }}`, `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`. Deploys use a fixed group that never cancels.
+- `concurrency` on every PR workflow: `group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}`, `cancel-in-progress: true`. A push to a PR cancels the previous run; every other run is alone in its group, so every commit on `main` is tested. Grouping `main` by `github.ref` drops commits even with `cancel-in-progress: false` (`references/performance-cost.md` §3). Deploys use a fixed group that never cancels.
 - Pinned runner images (`ubuntu-24.04`), not `-latest`: that label moves to a new OS release on a date you don't choose (current mapping: `references/versions.md`).
 - Current action majors only. Node 24 is the only runtime on the runners (Node 20 removal: 2026-09-23). `@v4`-era actions still run, but the runner **forces them onto Node 24** with a deprecation warning, a combination their authors never tested.
 
@@ -56,6 +56,7 @@ Numbers are from the bench repo (public runners, 2026-09-23): cold, 2 warm and 1
 | `references/security.md` | any workflow with secrets, deploys, releases, fork PRs, third-party actions; any security review |
 | `references/triggers.md` | the project ships binaries, apps or packages; a workflow has several triggers or branches; any review (count runs before minutes) |
 | `references/performance-cost.md` | CI is slow or expensive; choosing runners, job layout, matrix, filters, parallel steps, sharding, merge queue |
+| `references/binary-profiles.md` | the project ships a binary that is too large or too slow to build: Cargo profiles, LTO, strip, native libraries, APK size |
 | `references/caching.md` | adding or debugging a cache; cache misses; the 10 GB limit; Docker layer cache |
 | `references/checkout-and-git.md` | monorepos, history needed (tags, changelog), LFS, slow checkout |
 | `references/reuse.md` | composite actions, reusable workflows, `$/` self-repository refs |
@@ -64,6 +65,7 @@ Numbers are from the bench repo (public runners, 2026-09-23): cold, 2 warm and 1
 | `references/review-checklist.md` | **reviewing** an existing workflow; measuring before/after |
 | `examples/node-ci.md` · `python-uv-ci.md` · `go-ci.md` · `rust-ci.md` | CI template for the stack, with measured naive vs optimized |
 | `examples/binary-app.md` | apps/CLIs that ship binaries: PR vs. merge vs. tag tiers, opt-in packaging previews, multi-OS release matrix |
+| `examples/android-ndk-ci.md` | Android apps with C++/Rust: compile errors on PRs in seconds, APK only on `main` |
 | `examples/docker-build-push.md` | building/pushing images, multi-arch |
 | `examples/monorepo-paths-filter.md` | multiple packages, required checks with path gating |
 | `examples/release-oidc.md` | tag releases, attestations, trusted publishing |

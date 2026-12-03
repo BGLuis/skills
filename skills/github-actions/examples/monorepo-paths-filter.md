@@ -25,8 +25,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   changes:
@@ -132,3 +132,4 @@ jobs:
 - **`sparse-checkout`** writes only the package and its shared code to disk. On a large monorepo this is the checkout speedup (see `references/checkout-and-git.md`). On a tiny repo it's neutral.
 - **`fetch-depth: 2` on push**: paths-filter diffs against the previous commit. On `pull_request` it calls the API instead, so there's no checkout at all.
 - A merge queue (`merge_group`) needs `merge_group:` added to `on:`, and the filter needs a base (`base: ${{ github.event.merge_group.base_ref }}`), because there's no PR API to ask.
+- **Never make a matrix job a required check when an `if:` can skip it.** A skipped matrix is never expanded, so it reports once, under the raw name. Seen in a run of thtbee/nectarlink: `Core (${{ matrix.os }})`, skipped. The required `Core (ubuntu-latest)` never appears, and the PR waits forever. nectarlink works around it with a stub job that reports each missing name. Requiring only `ci-ok` avoids the problem.

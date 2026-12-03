@@ -81,6 +81,23 @@ jobs:
     # ... the release matrix, publishing to a "nightly" pre-release only
 ```
 
+### Rehearse the release
+
+A release workflow that only runs on tags finds its broken target on release day. Run the same build on a schedule, with publishing still gated on the tag:
+
+```yaml
+on:
+  push:
+    tags: ['v*.*.*']
+  schedule:
+    - cron: '23 3 * * 1' # weekly rehearsal: builds and smoke-tests every target, publishes nothing
+  workflow_dispatch:
+```
+
+- Every job after the build needs `if: github.ref_type == 'tag'` (`examples/binary-app.md` already has it), and the build needs `if: github.event_name != 'schedule' || github.repository == 'owner/repo'` so forks don't run it.
+- Count the cost first (§5). The 4-target matrix of `examples/binary-app.md` is about 105 Linux-equivalent minutes: about 450 a month weekly, about 3,200 nightly. Go nightly only on a public repo or with the `changed` job above.
+- xerj runs its 8-target matrix this way every night. It replaced a run on every push to `main`, which had starved PR CI of runners.
+
 ## 5. Count the runs before optimizing the minutes
 
 In every review of a project that builds binaries, produce this table first:
@@ -104,6 +121,16 @@ Billable minutes per run come from `references/review-checklist.md` §2 (Σ ceil
 - Example: a 12-minute macOS build (multiplier 10) on 100 PR pushes a month is 12,000 Linux-equivalent minutes. Moved to tags (4 a month), it is 480.
 
 ## 6. PR build vs release build, per stack
+
+Stop at the cheapest step that can catch the error, and let a less frequent trigger run the next one:
+
+| Step | Catches | Misses | Runs on |
+|---|---|---|---|
+| **Syntax and types**: `cargo check --target <t>`, `clang++ -fsyntax-only`, `./gradlew compileDebugKotlin`, `tsc --noEmit`, `go vet` | syntax, types, missing includes, API changes, on the real target | missing symbols at link time, JNI names, packaging | every PR push |
+| **Debug build**: `cargo build`, `go build ./...`, `assembleDebug` | the above plus linking | optimizer, size and signing problems, shrinker rules (R8) | PR if it takes a minute or two, otherwise push to `main` |
+| **Release build and package** | everything else | | tags, dispatch, scheduled rehearsal (§4) |
+
+`cargo check` passes on a crate that calls an `extern "C"` function nobody defines, and `cargo build` fails on it (tested with Rust 1.97.1). So skipping the link step on PRs is only safe if `main` links. Measured on an Android app with C++ and Rust: 8–9 s for the syntax check, 397–657 s for the APK job (`examples/android-ndk-ci.md`).
 
 | Stack | PR tier (Linux, cheap) | Release tier (tags/dispatch) |
 |---|---|---|

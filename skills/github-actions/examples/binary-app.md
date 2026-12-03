@@ -6,9 +6,9 @@ A Rust CLI (`mycli`) released for Linux x64/arm64, Windows and macOS. The layout
 |---|---|---|
 | `ci.yml` | every PR push, push to `main` | fmt, clippy, tests, **debug** build on one Linux runner. Windows/macOS tests only on `main` |
 | `package-preview.yml` | PR with the `build-binaries` label | one Linux release build, as an artifact kept 1 day |
-| `release.yml` | tag `v*.*.*`, `workflow_dispatch` | release builds for 4 targets; attestation and GitHub release on tags only |
+| `release.yml` | tag `v*.*.*`, `workflow_dispatch` | release builds for 4 targets; smoke test of each archive; attestation and draft GitHub release on tags only |
 
-**Not measured.** Unlike the other examples, these workflows were not run on a bench repo. They were validated with actionlint 1.7.12 (only the known `cache-mode` false positive) and zizmor 1.32.0 (no findings). The minutes below are an estimate from stated assumptions.
+**Not measured.** Unlike the other examples, these workflows were not run on a bench repo. They were validated with actionlint 1.7.12 (only the known `cache-mode` false positive) and zizmor 1.32.0 (no findings). The smoke test, `SHA256SUMS` and `--draft` were added later and only linted. The minutes below are an estimate from stated assumptions.
 
 ## Estimated cost per month
 
@@ -33,8 +33,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
@@ -180,9 +180,19 @@ jobs:
           VERSION: ${{ github.ref_name }}
         run: |
           mkdir -p dist
-          out="$PWD/dist/mycli-$VERSION-$TARGET"
+          out="$PWD/dist/mycli-${VERSION//\//-}-$TARGET" # a dispatch from feat/x has a slash in the name
           cd "target/$TARGET/release"
           if [ "$EXT" = ".exe" ]; then 7z a "$out.zip" "mycli.exe" > /dev/null; else tar -czf "$out.tar.gz" mycli; fi
+      # The archive, not target/: this is what users download. Every target here is native to its runner.
+      - name: Run the packaged binary
+        env:
+          EXT: ${{ matrix.ext }}
+        run: |
+          mkdir smoke
+          if [ "$EXT" = ".exe" ]; then 7z x dist/*.zip -osmoke > /dev/null; else tar -xzf dist/*.tar.gz -C smoke; fi
+          expected=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          "./smoke/mycli$EXT" --version | tee version.txt
+          grep -qF "$expected" version.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-${{ matrix.target }}
@@ -233,7 +243,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" dist/* --verify-tag --generate-notes
+        run: |
+          (cd dist && sha256sum -- *) > SHA256SUMS
+          gh release create "$TAG" dist/* SHA256SUMS --draft --verify-tag --generate-notes
 ```
 
 ## Why it looks like this
@@ -245,6 +257,10 @@ jobs:
 - **musl targets** give static Linux binaries that run on any distro. A `-gnu` build from `ubuntu-24.04` needs glibc ≥ 2.39 on the user's machine.
 - **The build cannot sign.** `cargo build` runs the `build.rs` and proc-macros of every dependency. `build` holds `contents: read` only; `attest` downloads the archives (download-artifact fails on a digest mismatch) and signs them with `actions/attest`, without running anything from the repository.
 - **`cache-mode: none` on every release job**, and no rust-cache step: the published binaries are compiled from the tagged source only (`references/security.md` §3). A release is rare, so the cold build costs little in total.
+- **Smaller or faster binary**: define a `dist` profile and build with `--profile dist` (the output moves to `target/$TARGET/dist`). What to put in it, with measurements: `references/binary-profiles.md`.
+- **The packaged binary runs before anything is published.** Compiling proves nothing about starting: obscura added this step after its V8 snapshot crashed at startup on a mismatched architecture ([h4ckf0r0day/obscura#290](https://github.com/h4ckf0r0day/obscura/issues/290)). Extract the archive and run it, so a missing file or DLL shows up too. For a GUI app or an installer, install it, start it and uninstall it. For a target the runner can't execute, use QEMU (`cross` images) or a native runner.
+- **`SHA256SUMS`** lets users and package managers check a download (`sha256sum -c SHA256SUMS`). It catches corruption, not tampering: it sits next to the files it describes. The attestation is what proves origin.
+- **`--draft`**: a person installs the assets, edits the notes and clicks *Publish*. With immutable releases on, the draft is the last moment when an asset can still be replaced. Publishing by hand also fires `release: published`, which a release created with `GITHUB_TOKEN` does not. Drop `--draft` if releases must be fully automatic.
 - **`workflow_dispatch`** lets you test the release pipeline from a branch: `gh workflow run release.yml --ref my-branch`. `attest` and `github-release` only run on tags, so a branch build is never signed as a release.
 - **One artifact per target**, then merged with `pattern` + `merge-multiple`. `compression-level: 0` skips recompressing archives.
 - **The tag must match `Cargo.toml`**, so a tag pushed without a version bump fails in seconds instead of publishing a binary that reports the wrong version. On Windows the step runs in Git Bash, where `jq` is available.
