@@ -48,6 +48,21 @@ First decide **which event runs which job**: release builds, packaging and the O
 - **Path filtering, the correct way.** `on.push.paths` / `on.pull_request.paths` skips the **whole workflow**, and a required status check from a skipped workflow stays **Pending forever**, which blocks the merge. Use these instead:
   - `on.paths` **only** for workflows that are not required checks (docs build, release notes), or
   - job-level gating: a cheap `changes` job on `ubuntu-slim` with `dorny/paths-filter` (on PRs it uses the API and needs no checkout), `if:` on the expensive jobs, and **one aggregate job with `if: always()` that is the only required check**. See `examples/monorepo-paths-filter.md`.
+- **Inside a job: run what changed *plus what depends on it*, never only the changed files.** A change to a function breaks its callers, and they live in files the diff doesn't list.
+
+  | Check | Narrow it on a PR? |
+  |---|---|
+  | Formatters and linters that read one file at a time (prettier, ruff, eslint without type information) | yes, by file |
+  | Type checkers, clippy, type-aware lint | by package with its dependents, not by file |
+  | Unit tests | affected packages and their dependents: `vitest --changed origin/main`, `jest --changedSince=origin/main`, `turbo run test --affected`, `nx affected -t test`, `cargo nextest run -E 'rdeps(<crate>)'` |
+  | Anything, on `main` or in the merge queue | no, run everything: this is what catches a wrong selection |
+
+  - **Run everything when the selection can't be trusted**: lockfile, toolchain file, root config or `.github/` changed, the diff failed or came back empty, or a file maps to no package. zed does this: crates changed → `rdeps()` filter, `Cargo.lock`, `.cargo/` or `.github/` changed → the full suite.
+  - The comparison needs the merge base in the clone (`references/checkout-and-git.md`). On a `pull_request` run `HEAD^1` is the base that was merged, and `github.event.pull_request.base.sha` can be older. Use `git diff --no-renames`, so both sides of a move are classified.
+  - It only pays when the skipped work is minutes long. Under a minute, the rounding of §1 eats the gain. In Rust a nextest filter selects the tests that **run**, not the crates `--workspace` compiles, and compiling is usually the larger part.
+  - Go does it for free: `go test ./...` reuses the cached result of every package whose inputs did not change, if the build cache is restored.
+  - A large codebase with old lint debt is a different problem: block only new findings (golangci-lint `new-from-merge-base`, or a baseline file in the linters that have one) and still analyse everything.
+  - The flags per test runner are in the `testing-strategy` skill, if it is installed.
 - `paths-ignore: ['**.md', 'docs/**']` on test workflows only if they are not required checks.
 - `merge_group` (merge queue): run the full or expensive suite once per batch in the queue, and a fast subset on `pull_request`. setup-uv skips cache saving on `merge_group`, because those caches can't be read later anyway.
 - `schedule:` workflows on forks and inactive repos burn minutes. Add `if: github.repository == 'owner/repo'`. Cron runs in UTC unless the entry sets `timezone:` (an IANA name).

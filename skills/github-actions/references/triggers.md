@@ -122,6 +122,16 @@ Billable minutes per run come from `references/review-checklist.md` §2 (Σ ceil
 
 ## 6. PR build vs release build, per stack
 
+Stop at the cheapest step that can catch the error, and let a less frequent trigger run the next one:
+
+| Step | Catches | Misses | Runs on |
+|---|---|---|---|
+| **Syntax and types**: `cargo check --target <t>`, `clang++ -fsyntax-only`, `./gradlew compileDebugKotlin`, `tsc --noEmit`, `go vet` | syntax, types, missing includes, API changes, on the real target | missing symbols at link time, JNI names, packaging | every PR push |
+| **Debug build**: `cargo build`, `go build ./...`, `assembleDebug` | the above plus linking | optimizer, size and signing problems, shrinker rules (R8) | PR if it takes a minute or two, otherwise push to `main` |
+| **Release build and package** | everything else | | tags, dispatch, scheduled rehearsal (§4) |
+
+`cargo check` passes on a crate that calls an `extern "C"` function nobody defines, and `cargo build` fails on it (tested with Rust 1.97.1). So skipping the link step on PRs is only safe if `main` links. Measured on an Android app with C++ and Rust: 8–9 s for the syntax check, 397–657 s for the APK job (`examples/android-ndk-ci.md`).
+
 | Stack | PR tier (Linux, cheap) | Release tier (tags/dispatch) |
 |---|---|---|
 | Rust | `cargo clippy`, `cargo test`, `cargo build --locked` (debug) | `cargo build --release --locked --target <t>` per target, strip, archive (`examples/binary-app.md`) |

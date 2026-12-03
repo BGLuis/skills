@@ -39,6 +39,7 @@ Severity: 🔴 security/correctness · 🟠 cost/speed · 🟡 maintainability.
 | 29 | Release that publishes binaries nobody executed, or whose workflow only ever runs on the tag | 🟠 | manual (`examples/binary-app.md`, `references/triggers.md` §4) |
 | 30 | A matrix job that an `if:` can skip is a required check: its expanded names never report, so the PR stays pending | 🔴 | job list of a run that skipped it: the raw `${{ matrix.* }}` name |
 | 31 | No audit of the application's dependencies, or one that blocks every PR when an advisory is published | 🟡 | manual (`references/security.md` §4) |
+| 32 | Tests or type checks narrowed to the changed files without their dependents, or no full run on `main`/merge queue | 🔴 | manual (`references/performance-cost.md` §3) |
 
 ## 2. Commands
 
