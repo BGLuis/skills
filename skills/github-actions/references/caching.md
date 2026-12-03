@@ -97,6 +97,20 @@ For anything else, split `actions/cache` into restore and save. The combined act
     key: ${{ steps.cache.outputs.cache-primary-key }}
 ```
 
+- **One writer per shared cache.** rust-cache keys by job, so five jobs that compile the same dependencies store five copies. xerj counted five near-identical copies of about 700 MB evicting each other from the 10 GB. Give the jobs the same `shared-key`, let the job that compiles the **most** (a superset of the others) save it, and set `save-if: false` on the rest. If a small job saves first, the key is taken and the others restore an incomplete cache:
+  ```yaml
+  # the job that builds the whole workspace
+  - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+    with:
+      shared-key: ci-linux
+      save-if: ${{ github.ref == 'refs/heads/main' }}
+  # every other job with the same profile and OS
+  - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+    with:
+      shared-key: ci-linux
+      save-if: false
+  ```
+  Share only between jobs with the same OS, toolchain and Cargo profile. A `check`-only cache is useless to a job that runs tests.
 - Put `runner.os` **and `runner.arch`** in the key. x64 and arm64 caches are not interchangeable.
 - `restore-keys` gives a partial hit after a lockfile change. The package manager then only fetches the delta.
 - `lookup-only: true` checks whether a key exists without downloading it. Use it to skip a whole "warm the cache" job.

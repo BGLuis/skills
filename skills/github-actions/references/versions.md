@@ -29,6 +29,7 @@ Resolved on **2026-11-15** with `gh api` (release tag → commit SHA). Versions 
 | `actions/attest` | v4.2.2 | `1e69f48acb82d1966a394da916b4c1698aa569d6` | build provenance by default. Replaces `actions/attest-build-provenance`, which is a wrapper around it since v4 |
 | `astral-sh/setup-uv` | v10.3.3 | `68559e99cc807c1eb7e9238fd43a15bba460eec2` | cache auto-off on release/tag/`pull_request_target`/`workflow_run` |
 | `Swatinem/rust-cache` | v2.9.3 | `d1527c8f67ef9af357290475d4af4b0fab8f12e0` | |
+| `EmbarkStudios/cargo-deny-action` | v2.1.4 | `81891abc19297b21343b15ef67dc61e4aea74fda` | Docker action: not on `ubuntu-slim`, Linux only. Resolved on 2026-12-03; v2.1.5 (2026-11-27) was still inside the cooldown |
 | `pnpm/action-setup` | v6.1.1 | `73e46992e05b19abd31f2f3c20e0e7370d762115` | inputs use underscores (`run_install`) |
 | `oven-sh/setup-bun` | v2.2.0 | `0c5077e51419868618aeaa5fe8019c62421857d6` | cache on by default (`no-cache: false`) |
 | `docker/setup-buildx-action` | v4.4.1 | `f87e5991a6d7451dcb8d9637bfbc97413f497069` | |

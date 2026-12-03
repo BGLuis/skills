@@ -64,3 +64,37 @@ jobs:
 - Subdirectory crate: `workspaces: <dir>` on rust-cache and `defaults.run.working-directory: <dir>` (the bench's `rust-opt.yml`).
 - Large test suites: `cargo nextest run` (install it with `taiki-e/install-action` pinned by SHA) runs tests in parallel per process and supports `--partition count:N/M` for sharding across jobs.
 - Several jobs that need the same dependencies (for example a matrix over features): set the same `shared-key` so they share one cache instead of one per job.
+
+## Dependency audit
+
+A separate workflow, for the reasons in `references/security.md` §4. Create the config once with `cargo deny init`, then list the licenses you accept in `deny.toml`. This file was linted, not run.
+
+```yaml
+name: deps-audit
+on:
+  pull_request:
+    paths: ['**/Cargo.toml', 'Cargo.lock', 'deny.toml', '.github/workflows/deps-audit.yml']
+  schedule:
+    - cron: '41 5 * * 1' # new advisories against old dependencies
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  cargo-deny:
+    name: cargo-deny
+    if: github.event_name != 'schedule' || github.repository == 'owner/repo'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # checkout
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@81891abc19297b21343b15ef67dc61e4aea74fda # v2.1.4
+```

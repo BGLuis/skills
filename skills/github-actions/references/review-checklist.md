@@ -37,6 +37,8 @@ Severity: 🔴 security/correctness · 🟠 cost/speed · 🟡 maintainability.
 | 27 | Build and signing in the same job: third-party build code runs with `id-token: write` | 🟠 | manual (`examples/release-oidc.md`) |
 | 28 | Logic or `${{ }}` inside `parallel:` steps, which actionlint does not lint | 🟡 | manual (§2) |
 | 29 | Release that publishes binaries nobody executed, or whose workflow only ever runs on the tag | 🟠 | manual (`examples/binary-app.md`, `references/triggers.md` §4) |
+| 30 | A matrix job that an `if:` can skip is a required check: its expanded names never report, so the PR stays pending | 🔴 | job list of a run that skipped it: the raw `${{ matrix.* }}` name |
+| 31 | No audit of the application's dependencies, or one that blocks every PR when an advisory is published | 🟡 | manual (`references/security.md` §4) |
 
 ## 2. Commands
 
