@@ -22,6 +22,9 @@ compatibility: >-
   ctx7@latest` or runnable via `npx ctx7@latest`) and outbound network access
   to the Context7 service. Unavailable in sandboxes without npm or internet
   access.
+license: MIT. LICENSE has the original notice
+metadata:
+  source: https://github.com/upstash/context7/tree/master/skills/find-docs
 ---
 
 # Documentation Lookup

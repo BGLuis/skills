@@ -23,7 +23,7 @@
 
 # 📖 Sobre
 
-Este repositório reúne as **Agent Skills autorais criadas e mantidas por [@BGLuis](https://github.com/BGLuis)**, projetadas sob a especificação aberta [agentskills.io](https://agentskills.io). 
+Este repositório reúne as **Agent Skills autorais criadas e mantidas por [@BGLuis](https://github.com/BGLuis)**, projetadas sob a especificação aberta [agentskills.io](https://agentskills.io). A exceção é a `find-docs`, adaptada da [skill oficial do Context7](https://github.com/upstash/context7/tree/master/skills/find-docs), da Upstash.
 
 Cada habilidade foi desenvolvida para solucionar gargalos frequentes de precisão, contextualização e autonomia em agentes de codificação como **Claude Code**, **Gemini CLI / Antigravity**, **GitHub Copilot**, **Cursor** e outros.
 
@@ -159,4 +159,4 @@ git pull
 
 # 📄 Licença
 
-Distribuído sob a licença [MIT](./LICENSE).
+Distribuído sob a licença [MIT](./LICENSE). A `find-docs` deriva do Context7, © 2021 Upstash, Inc., também MIT: o aviso original está em [`skills/find-docs/LICENSE`](./skills/find-docs/LICENSE).
