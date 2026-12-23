@@ -60,7 +60,7 @@ gh api graphql -f query='mutation($t: ID!, $b: String!) {
 gh api repos/<owner>/<repo>/pulls/<N>/comments/<comment id>/replies -F body=@reply.md
 
 # Answer a review summary or a conversation comment
-gh pr comment <N> --body-file reply.md
+gh pr comment <URL> --body-file reply.md
 ```
 
 Write each body to a file outside the repository and pass it with `@file` or `--body-file`, so
@@ -68,8 +68,8 @@ quotes and backticks reach GitHub intact.
 
 ## Resolving
 
-Only after the checks of the pushed commit pass, and only threads whose item was *Fix* or *Already
-done* and verified:
+Only after the checks of the pushed commit pass, and only the threads the user approved resolving,
+whose item was *Fix* or *Already done* and verified:
 
 ```bash
 gh api graphql -f query='mutation($t: ID!) {
