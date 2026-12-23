@@ -13,8 +13,8 @@ check before any code is written, and each check runs before the issue is called
 
 ## The criteria table
 
-Build it in step 5 of the skill, show it at the plan gate when there is one, and fill the result
-column in step 8:
+Build it before coding, show it at the plan gate when there is one, and fill the result column when
+you verify:
 
 ```markdown
 | # | Criterion (from the issue) | Check | Result |

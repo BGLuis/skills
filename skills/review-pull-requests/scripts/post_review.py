@@ -116,8 +116,8 @@ def check_draft(draft, pr, files, viewer):
     return errors
 
 
-def payload(draft):
-    body = {"commit_id": draft["commit_id"], "event": draft["event"],
+def payload(draft, head):
+    body = {"commit_id": head, "event": draft["event"],
             "body": draft.get("body") or "", "comments": []}
     for c in draft.get("comments") or []:
         item = {"path": c["path"], "line": c["line"], "side": c.get("side", "RIGHT"),
@@ -166,7 +166,7 @@ def main(argv):
               f"`{draft['commit_id'][:9]}` with {n} inline comment(s)")
         return 0
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tmp:
-        json.dump(payload(draft), tmp)
+        json.dump(payload(draft, pr["head"]["sha"]), tmp)
     try:
         review = gh(args.gh, "api", "-X", "POST", f"repos/{repo}/pulls/{number}/reviews",
                     "--input", tmp.name)

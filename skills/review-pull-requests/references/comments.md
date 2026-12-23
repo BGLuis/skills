@@ -77,8 +77,8 @@ Checked: the layering and error rules of `AGENTS.md`, ADR 0022/0023, every chang
 | Event | When |
 |---|---|
 | `REQUEST_CHANGES` | At least one blocking finding |
-| `APPROVE` | No blocking finding, the change improves the project, and the review covered enough to say so |
-| `COMMENT` | Only questions or non-blocking points, or the review could not cover enough to approve (a check that could not run, a part not reviewed) |
+| `APPROVE` | No blocking finding, the change improves the project, and the review covered enough to say so. Non-blocking points go along as comments; they do not hold the approval |
+| `COMMENT` | A question whose answer could change the verdict, or the review could not cover enough to approve (a check that could not run, a part not reviewed) |
 
 GitHub refuses `APPROVE` and `REQUEST_CHANGES` on your own pull request; there only `COMMENT`
 exists.
