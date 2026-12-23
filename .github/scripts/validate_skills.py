@@ -14,7 +14,9 @@ from skill_deps import parse_requires_skills, resolve_closure
 
 SKILLS_DIR = Path("skills")
 INSTALL_SH = Path("install.sh")
-MAX_DESCRIPTION_LEN = 1024
+# Stricter than the spec's 1024: Claude Code fits every installed skill into 1% of the context
+# window (30,000 characters at 1M tokens) and cuts the descriptions that go over.
+MAX_DESCRIPTION_LEN = 500
 MAX_COMPATIBILITY_LEN = 500
 
 # Frontmatter keys documented as Claude-Code-only extensions of the open
@@ -100,7 +102,7 @@ def validate_skill(skill_dir: Path) -> tuple[list[str], dict]:
     elif len(description) > MAX_DESCRIPTION_LEN:
         errors.append(
             f"Skill '{skill_name}' description is {len(description)} chars, "
-            f"exceeds the spec's {MAX_DESCRIPTION_LEN}-char limit"
+            f"exceeds this hub's {MAX_DESCRIPTION_LEN}-char limit"
         )
 
     compatibility = frontmatter.get("compatibility")
