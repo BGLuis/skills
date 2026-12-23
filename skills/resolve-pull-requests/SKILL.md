@@ -1,6 +1,6 @@
 ---
 name: resolve-pull-requests
-description: Fixes an open GitHub pull request until it is ready to merge — addresses every piece of review feedback (inline threads and comments, review summaries, conversation), the failing checks, and the merge conflicts, and confirms it still meets the issues it closes. Triages each item against the code and the docs of the installed version, fixes in new commits, verifies locally, and asks before pushing; drafts every reply for approval, and resolves a thread only after CI passes. Use when the user asks to fix, address, or answer the review comments of a pull request, to fix its CI or its conflicts, or to check whether earlier comments were addressed. Do NOT use to review or critique a pull request (that is review-pull-requests), to open a new pull request, to resolve an issue that has no pull request yet (that is resolve-issues), or for platforms other than GitHub. Requires resolve-issues, technical-report, and technical-diagrams.
+description: Fixes an open GitHub pull request until it is ready to merge — addresses every piece of review feedback (inline threads and comments, review summaries, conversation), the failing checks, and the merge conflicts, and confirms it still meets the issues it closes. Triages each item against the code and the docs of the installed version, fixes in new commits, verifies locally, has a subagent review the result until no finding is left, and asks before pushing; drafts every reply for approval, and resolves a thread only after CI passes. Use when the user asks to fix, address, or answer the review comments of a pull request, to fix its CI or its conflicts, or to check whether earlier comments were addressed. Do NOT use to review or critique a pull request (that is review-pull-requests), to open a new pull request, to resolve an issue that has no pull request yet (that is resolve-issues), or for platforms other than GitHub. Requires review-pull-requests, resolve-issues, technical-report, and technical-diagrams.
 compatibility: "Requires skills: resolve-issues, review-pull-requests, technical-report, technical-diagrams"
 ---
 
@@ -8,12 +8,14 @@ compatibility: "Requires skills: resolve-issues, review-pull-requests, technical
 
 A pull request is fixed when every piece of feedback has an answer — a commit that addresses it, a
 reply that explains why not, or a question back — the checks pass, it merges without conflicts,
-and it still does what its issues ask. Reviewers read the answers, so each one has to be true:
-"fixed" means the fix is pushed and CI passed on it.
+it still does what its issues ask, and an independent reviewer has no finding left. Reviewers read
+the answers, so each one has to be true: "fixed" means the fix is pushed and CI passed on it.
 
-This skill **depends on the resolve-issues skill** (`references/verification.md` there) and on the
-**technical-report skill** (which itself depends on **technical-diagrams**) for its research method
-(`references/research.md` there). Load them first. If any of these skills is not installed or cannot be loaded,
+This skill **depends on the resolve-issues skill** (`references/verification.md` and
+`references/review-loop.md` there) and on the **technical-report skill** (which itself depends on
+**technical-diagrams**) for its research method (`references/research.md` there). Load them first.
+It also depends on the **review-pull-requests skill** for step 8: check now that it is installed,
+but leave loading it to the reviewer. If any of these skills is not installed or cannot be loaded,
 **stop and tell the user** which skill is missing so they can install it (for example
 `install.sh --skill resolve-pull-requests` or
 `npx skills add BGLuis/skills --skill resolve-pull-requests --skill resolve-issues --skill review-pull-requests --skill technical-report --skill technical-diagrams`).
@@ -172,7 +174,7 @@ continue.
   `git merge FETCH_HEAD`, with a message that names the pull request's branch instead of
   `resolve-pr-<N>`. Resolve each conflict by reading what both sides meant, never by picking a side
   wholesale, and run the full checks after. Only when the repository requires linear history:
-  rebase on `<base SHA>`, after the user's yes, and push as step 8 says for a rebase.
+  rebase on `<base SHA>`, after the user's yes, and push as step 9 says for a rebase.
 - **Failing checks:** read the log with the command the script printed, reproduce the failure
   locally with the command the job runs, then fix the cause. Never skip, disable, or loosen a test,
   a lint rule, or a check to make it pass.
@@ -187,9 +189,27 @@ ran in this session and passed. A command that cannot run here (a pinned tool no
 no credentials) is run piece by piece where possible, and what still did not run is reported as not
 verified — CI will run it after the push, which is why threads are resolved only after CI.
 
-## 8. Push — after the user's yes
+## 8. Independent review
 
-Show the commits, each with the items it addresses, and the verification results. **Ask before pushing.** On a yes, confirm that the pull request did not change:
+Whoever wrote the fixes does not judge them. Follow the resolve-issues skill's
+`references/review-loop.md`: a new subagent, with the review-pull-requests skill in its
+local-branch mode, reads the whole pull request as the push would leave it, from `<base SHA>` to
+`HEAD`. **This step always runs**, even when no commit was needed: the triage table goes in the
+brief, so its decisions are checked too, before they become public replies. Then:
+
+- **A finding on your fixes, or an item they do not address:** answer it as that file says, always
+  with a new commit (step 6), never by rewriting the branch, and run step 7 again.
+- **A finding on code the pull request already had, which no reviewer raised:** add it to the triage
+  table and decide it by steps 3 to 5. On someone else's pull request, changing it waits for the
+  user.
+
+**Push only a head that a reviewer returned `CLEAN` for.** When the loop stops without one, show the
+open findings and ask the user what to do.
+
+## 9. Push — after the user's yes
+
+Show the commits, each with the items it addresses, the verification results, and the outcome of
+the review. **Ask before pushing.** On a yes, confirm that the pull request did not change:
 `gh pr view <URL> --json state,headRefOid` still gives `OPEN` and the head you read in step 2, or
 the one you pushed last. Git refuses a push when someone added a commit, but not when the author
 removed one, which would come back, nor when the branch was deleted after a merge. Then run the
@@ -202,27 +222,28 @@ refused, start again from step 0, as with a worktree from an earlier session.
 Then watch the checks with `gh pr checks <URL> --watch`. It ends as soon as nothing is pending, and
 right after a push GitHub may not have created the new runs yet: before trusting a green result,
 confirm that `gh pr view <URL> --json headRefOid` is the commit you pushed and that every check of
-step 2 is listed again. If CI fails, go back to step 6; the new commit is approved like the
-first.
+step 2 is listed again. If CI fails, go back to step 6; the new commit is reviewed and approved
+like the first.
 
-## 9. Replies — drafted here, posted after the user's yes
+## 10. Replies — drafted here, posted after the user's yes
 
 Draft one reply per item with `references/replies.md`: in the reviewer's language, short, with the
 commit that addresses it as a bare SHA. Show all the drafts in one message, each saying whether its
 thread would be resolved. **Post and resolve only what the user approves**, editing what the user
 changes, and post a "Fixed" only after CI passed on the pushed commit.
 
-## 10. Resolve threads — after CI passes and the user's yes
+## 11. Resolve threads — after CI passes and the user's yes
 
-Resolve each thread the user approved in step 9 whose item was **Fixed** or **Already done** and
+Resolve each thread the user approved in step 10 whose item was **Fixed** or **Already done** and
 verified, with the reason `ADDRESSED` (`references/replies.md`, Resolving). Leave open every thread
 that was *Disagree*, *Ask back*, or *Defer*, and every thread you cannot resolve
 (`viewerCanResolve` is false); the reply says why it stays open.
 
-## 11. Report to the user
+## 12. Report to the user
 
 In the language of the conversation: the triage table with each item's outcome; the commits and
-whether they were pushed; the checks after the push; the replies posted and the threads
+whether they were pushed; the review — its rounds, each finding with its answer, and the SHA found
+clean, or what is still open; the checks after the push; the replies posted and the threads
 resolved or left open, with why; follow-ups, offered to the technical-issues skill; and what is
 left — a new review request (offer it, do not send it unasked), items waiting for the reviewer,
 anything not verified.

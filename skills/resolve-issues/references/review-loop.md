@@ -2,7 +2,8 @@
 
 Whoever wrote the change reads what they meant, not what is there. So a unit is finished only when
 a reviewer that did not write it, reading the exact commit the user will receive, returns no
-finding at all: none blocking and none non-blocking.
+finding at all: none blocking and none non-blocking. The resolve-pull-requests skill runs the same
+loop on a pull request before pushing its fixes; there the unit is the pull request.
 
 ## Contents
 
@@ -15,12 +16,13 @@ finding at all: none blocking and none non-blocking.
 
 ## A round
 
-1. Commit everything (step 9) and note the branch's head SHA.
+1. Commit everything and note the branch's head SHA.
 2. Start a **new** subagent with the brief below. Never reuse the agent that implemented the unit,
    nor the reviewer of the previous round: each round is a fresh reading of the whole branch.
 3. Read its report:
    - **Clean, on the current head:** the unit is finished.
-   - **Findings:** answer each one, run step 8 again in full, commit, and start the next round.
+   - **Findings:** answer each one, run the skill's verification step again in full, commit the
+     fixes, if any, and start the next round.
    - **A check it could not run**, or lines it did not cover: not clean. Give it what is missing,
      or stop and tell the user.
 
@@ -34,8 +36,9 @@ Give it these and nothing about how you arrived at the solution:
 - the instruction to load the review-pull-requests skill and follow its
   `references/local-branch.md`;
 - the repository path, the branch, the base SHA, and the head SHA;
-- the issues the unit resolves, and the criteria table of step 5 with its results;
+- the issues the unit resolves, and the criteria table with its results;
 - the decisions the user made at the plan gate, so they are not reopened;
+- for a pull request, its URL and the triage table, so each decision is checked in the code;
 - the ledger: every finding of the earlier rounds with its answer.
 
 ## Answering the findings
@@ -50,7 +53,7 @@ Every finding gets one answer in the ledger, whatever its weight:
 | **Answered** | A `question`: the answer, with its evidence |
 
 Never decline a finding because it is small, and never apply one you believe is wrong just to end
-the loop. A fix that meets a plan-gate condition of step 6 goes to the user first.
+the loop. A fix that meets a condition of the plan gate goes to the user first.
 
 ```markdown
 | Round | Head | Finding | Weight | Answer |
@@ -62,7 +65,8 @@ the loop. A fix that meets a plan-gate condition of step 6 goes to the user firs
 
 ## Committing the fixes
 
-The branch is local and was created by this skill, so a fix goes into the commit it corrects and
+On a pull request, or any branch already pushed, never rewrite it: add new commits. On a branch
+the resolve-issues skill created and nobody else has, a fix goes into the commit it corrects, so
 the history stays one commit per issue:
 
 ```bash
@@ -71,15 +75,15 @@ git -c sequence.editor=: rebase -i --autosquash <base SHA>
 ```
 
 If the rebase conflicts, run `git rebase --abort`, then `git reset --soft HEAD~1` to take back the
-fixup commit, and commit the fix with a normal message and `Refs #N`. If the branch was already
-pushed, never rewrite it: add new commits.
+fixup commit, and commit the fix with a normal message and `Refs #N`.
 
 ## When to stop without a clean review
 
-Stop the loop, leave the branch as it is, and ask the user when:
+Stop the loop, leave the commits on the branch, and ask the user when:
 
 - two reviewers in a row maintain a finding you declined;
-- a finding needs a decision that is the user's (scope, product behavior, a public API);
+- a finding needs a decision that is the user's (scope, product behavior, a public API): answer
+  and commit the others first, and start the next round after the user's answer;
 - the round limit ended without a clean review. The limit is five rounds per unit.
 
 At the round limit, show the ledger and the findings still open, and ask two things: **whether to
