@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Gathers what a reviewer must know about a GitHub pull request before reading its diff.
 
-Prints the author and how much the repository trusts them, the issues it closes, the
-checks, its size, every changed file marked when it runs code at build, test, or install
-time, which code changes have no test change next to them, and the reviews already left —
-then the flags: a closed or draft pull request, a size too large to review well, code
-from outside the repository that would run on a build, files with no diff to read, and
-code files the pull request pushes past 1000 lines.
+Prints the author and how much the repository trusts them, the command that fetches the
+base (`origin` can be the user's fork), and the flags: a closed or draft pull request, a
+size too large to review well, code from outside the repository, a change to the rules
+agents read, files with no diff to read, and code files the pull request pushes past 1000
+lines. Then the issues it closes, the checks, every changed file marked when it runs code
+at build, test, or install time, and what was already said: the reviews, the inline
+threads, and the conversation.
 
 Usage: python3 review_context.py PR [-R OWNER/REPO] [--gh PATH]
-PR is a number, `#N`, or a pull request URL (whose repository wins over -R).
+PR is a number, `#N`, or a pull request URL (whose repository wins over -R). Run it inside
+the clone, so the fetch command names its remote.
 Output: Markdown on stdout. Exit code 1 when the pull request cannot be read.
 """
 
@@ -17,29 +19,73 @@ import argparse
 import base64
 import json
 import re
+import shlex
 import subprocess
 import sys
 from urllib.parse import quote
 
-URL_RE = re.compile(r"^https://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)(?:/.*)?$")
+THREADS_QUERY = """
+query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviewThreads(first: 100, after: $endCursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          isResolved isOutdated path line originalLine
+          comments(first: 100) {
+            nodes { url createdAt body authorAssociation author { login __typename } }
+          }
+        }
+      }
+    }
+  }
+}"""
+GITHUB = "https://github.com/"
+URL_RE = re.compile(r"^https://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)(?:[/?#].*)?$")
+REMOTE_RE = re.compile(  # how the URL starts, then the repository
+    r"((?:\w+://)?(?:[^@/]+@)?(?:ssh\.)?github(?:\.com)?(?:[-_][^./:]*)?(?::\d+)?[:/])"
+    r"(.+?)(?:\.git)?/?", re.I)
 TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}
-# Files whose content runs when the branch is built, tested, installed, or opened in CI.
+# Files whose content runs when the branch is built, tested, installed, or opened in CI or in
+# an editor. A new tool brings a new name, so the reading rule for an outside author does not
+# depend on this list: it says what to read first.
 EXECUTES = re.compile(
-    r"(^|/)(\.github/(workflows|actions)/|\.husky/|\.devcontainer/)"
-    r"|(^|/)(Makefile|justfile|Justfile|Dockerfile[^/]*|docker-compose[^/]*|compose\.ya?ml|"
-    r"build\.rs|setup\.py|setup\.cfg|pyproject\.toml|conftest\.py|noxfile\.py|tox\.ini|"
-    r"package\.json|\.npmrc|\.yarnrc(\.yml)?|Cargo\.toml|\.cargo/config(\.toml)?|go\.mod|"
-    r"Gemfile|Rakefile|build\.gradle(\.kts)?|settings\.gradle(\.kts)?|pom\.xml|"
-    r"lefthook\.ya?ml|\.pre-commit-config\.yaml|mise\.toml|\.tool-versions|\.envrc|"
-    r"(vite|webpack|rollup|jest|vitest|babel|eslint)\.config\.[cm]?[jt]s)$"
-    r"|\.(sh|bash|zsh|ps1)$")
-LOCKFILE = re.compile(r"(^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Cargo\.lock|"
-                      r"poetry\.lock|uv\.lock|go\.sum|Gemfile\.lock|composer\.lock)$")
+    r"(^|/)(\.github/(workflows|actions)|\.circleci|\.buildkite|\.husky|\.devcontainer|\.vscode|"
+    r"\.mvn|\.yarn/(plugins|releases)|gradle/wrapper|buildSrc)/"
+    r"|(^|/)(action\.ya?ml|(\.gitlab-ci|\.travis|\.drone|\.?appveyor|azure-pipelines|"
+    r"bitbucket-pipelines)\.ya?ml|Jenkinsfile|\.gitmodules|"
+    r"(GNUm|M|m)akefile|[Jj]ustfile|Taskfile\.ya?ml|CMakeLists\.txt|meson\.build|configure(\.ac)?|"
+    r"(Dockerfile|Containerfile|docker-compose)[^/]*|compose[^/]*\.ya?ml|"
+    r"WORKSPACE(\.bazel)?|MODULE\.bazel|BUILD(\.bazel)?|build\.zig|Package\.swift|mix\.exs|"
+    r"build\.rs|Cargo\.toml|\.cargo/config(\.toml)?|go\.(mod|work)|"
+    r"setup\.(py|cfg)|pyproject\.toml|Pipfile|(conftest|noxfile|conf)\.py|tox\.ini|"
+    r"package\.json|pnpm-workspace\.yaml|\.npmrc|\.yarnrc(\.yml)?|bunfig\.toml|deno\.jsonc?|"
+    r"\.pnpmfile\.[cm]?js|(gulpfile|Gruntfile|[^/]+\.(config|conf)|\.[^/]+rc)\.[cm]?[jt]s|"
+    r"Gemfile|Rakefile|[^/]+\.gemspec|Podfile|composer\.json|"
+    r"libs\.versions\.toml|[^/]+\.gradle(\.kts)?|gradlew(\.bat)?|mvnw(\.cmd)?|pom\.xml|"
+    r"[^/]+\.((cs|fs|vb)proj|props|targets)|"
+    r"lefthook\.ya?ml|\.pre-commit-config\.yaml|\.envrc|"
+    r"\.?mise\.toml|\.tool-versions|rust-toolchain(\.toml)?)$"
+    r"|\.(sh|bash|zsh|fish|ps1|bat|cmd|mk|cmake|bzl|nix)$")
+# By the shape of the name, since a new tool brings a new one. Any YAML in the workflows folder is
+# a workflow, whatever its name: `gh aw` compiles them to a `.lock.yml`.
+LOCKFILE = re.compile(
+    r"^(?!\.github/workflows/[^/]+\.ya?ml$)(.*/)?"
+    r"([^/]+\.lock(b|file)?|[^/]*[-.]lock\.(json|ya?ml|toml|hcl)|pylock(\.[^/.]+)?\.toml|"
+    r"npm-shrinkwrap\.json|go(\.work)?\.sum|Package\.resolved|"
+    r"([^/]*(requirements|constraints)[^/]*|requirements/[^/]+)\.(txt|in))$")
+# What a coding agent loads as instructions, hooks, or tools when it works in the branch.
+AGENT_RULES = re.compile(
+    r"(^|/)((AGENTS?|CLAUDE|GEMINI)(\.[^/]+)?\.md|copilot-instructions\.md|\.mcp\.json|"
+    r"\.(cursor|windsurf|cline)?rules)$"
+    r"|(^|/)(\.(agents|claude|clinerules|codex|cursor|gemini|windsurf|zed)|"
+    r"\.github/(instructions|prompts|agents|skills))/")
 TEST = re.compile(r"(^|/)(tests?|spec|__tests__|e2e)/|(_test|\.test|\.spec|_spec)\.[a-z]+$|"
                   r"(^|/)test_[^/]+\.py$")
 DOC = re.compile(r"\.(md|rst|txt|adoc)$|(^|/)docs?/")
 TOO_LARGE = 1000  # Google eng-practices, "Small CLs": 1000 lines is usually too large
 LARGE_FILE = 1000  # a file crossing this is asked to be decomposed first, not grown further
+LONG_TEXT = 2000  # a bot's summary can run to tens of thousands of characters
 
 
 class GhError(Exception):
@@ -54,6 +100,11 @@ def gh(exe, *args):
     return json.loads(out.stdout)
 
 
+def rest(exe, path):
+    """Every item of a REST list. `gh pr view` does not tell a bot from a person; this does."""
+    return [item for page in gh(exe, "api", path, "--paginate", "--slurp") for item in page]
+
+
 def parse_ref(ref, default_repo):
     m = URL_RE.match(ref)
     if m:
@@ -63,7 +114,81 @@ def parse_ref(ref, default_repo):
     raise ValueError(f"'{ref}' is not a pull request number, `#N`, or a pull request URL")
 
 
+def read_checks(exe, repo, number):
+    """Every check at its latest run: `gh pr checks` drops the runs a newer one replaced."""
+    try:
+        return gh(exe, "pr", "checks", str(number), "-R", repo, "--json", "name,bucket")
+    except GhError as exc:
+        if re.search("no (checks reported|commit found)", str(exc)):
+            return []
+        raise
+
+
+def read_threads(exe, repo, number):
+    owner, name = repo.split("/", 1)
+    pages = gh(exe, "api", "graphql", "--paginate", "--slurp", "-f", f"query={THREADS_QUERY}",
+               "-f", f"owner={owner}", "-f", f"name={name}", "-F", f"number={number}")
+    return [t for page in pages
+            for t in page["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]]
+
+
+def remote_of(repo):
+    """The git remote that fetches from `repo`, else a URL for it.
+
+    The URL starts like that of `origin`: the host of an ssh remote may be an alias that picks
+    the key, such as `github-work`. An https remote is not copied: it may hold a token.
+    """
+    remotes = subprocess.run(["git", "remote", "-v"], capture_output=True, text=True, timeout=30,
+                             check=False).stdout
+    others = []
+    for name, url, kind in re.findall(r"^(\S+)\t(\S+) \((\w+)\)", remotes, re.M):
+        github = REMOTE_RE.fullmatch(url)
+        if github and kind == "fetch":
+            if github[2].lower() == repo.lower():
+                return name
+            others.append((name != "origin", GITHUB if url.startswith("http") else github[1]))
+    return f"{min(others)[1] if others else GITHUB}{repo}.git"
+
+
+def who(item):
+    """The author of a comment or a review, and what they are to the repository."""
+    # REST puts `ghost` where GraphQL says null: a deleted account.
+    author = item.get("author") or item.get("user") or {"login": "ghost"}
+    bot = "Bot" in (author.get("__typename"), author.get("type"))
+    role = "bot" if bot else item.get("authorAssociation") or item.get("author_association")
+    return f"**{author.get('login')}**" + (f" ({role})" if role else "")
+
+
+def cited(text, url):
+    text = (text or "").strip()
+    if len(text) > LONG_TEXT:
+        text = f"{text[:LONG_TEXT]}… (cut; whole text: {url})"
+    return "\n".join("> " + line for line in text.splitlines()) or "> (empty)"
+
+
+def thread_section(threads):
+    def where(t):
+        line = t.get("line") or t.get("originalLine")
+        return f"`{t['path']}:{line}`" if line else f"`{t['path']}`"
+
+    open_ones = [t for t in threads if not t["isResolved"]]
+    out = ["", f"## Inline threads ({len(open_ones)} open of {len(threads)})"]
+    for t in open_ones:
+        out += ["", f"### {where(t)}" + (" · outdated" if t.get("isOutdated") else "")]
+        for c in t["comments"]["nodes"]:
+            out += ["", f"{who(c)} · {c['createdAt'][:10]} · {c['url']}", "",
+                    cited(c["body"], c["url"])]
+    resolved = [(t, t["comments"]["nodes"][0]) for t in threads
+                if t["isResolved"] and t["comments"]["nodes"]]
+    if resolved:
+        out += ["", "Resolved:", ""]
+        out += [f"- {where(t)} {who(c)}: {' '.join(c['body'].split())[:160]}" for t, c in resolved]
+    return out
+
+
 def kind_of(name):
+    if AGENT_RULES.search(name):
+        return "agent rules"
     if LOCKFILE.search(name):
         return "lockfile"
     if EXECUTES.search(name):
@@ -108,23 +233,27 @@ def crossed(files, head_lines):
     return out
 
 
-def render(pr, files, view, reviews, viewer, head_lines):
+def render(pr, files, view, reviews, talk, viewer, head_lines, checks, threads):
     out, flags = [], []
     author = pr["user"]["login"]
     association = pr.get("author_association", "NONE")
     trusted = association in TRUSTED
     fork = pr["head"]["repo"] and pr["head"]["repo"]["full_name"] != pr["base"]["repo"]["full_name"]
     size = pr.get("additions", 0) + pr.get("deletions", 0)
-    out += [f"# PR #{pr['number']} {pr['title']}", "",
-            f"- **State:** {pr['state']}" + (" (draft)" if pr.get("draft") else ""),
-            f"- **URL:** {pr['html_url']}",
-            f"- **Author:** {author} ({association}"
-            + (", outside the repository" if not trusted else "") + ")",
-            f"- **Branches:** `{pr['base']['ref']}` ← `{pr['head']['ref']}`"
-            + (f" from the fork {pr['head']['repo']['full_name']}" if fork else "")
-            + f" at `{pr['head']['sha'][:9]}`",
-            f"- **Size:** +{pr.get('additions', 0)} −{pr.get('deletions', 0)} in "
-            f"{pr.get('changed_files', len(files))} files"]
+    base = pr["base"]
+    fetch = shlex.join(["git", "fetch", remote_of(base["repo"]["full_name"]),
+                        f"refs/heads/{base['ref']}"])
+    header = [f"# PR #{pr['number']} {pr['title']}", "",
+              f"- **State:** {pr['state']}" + (" (draft)" if pr.get("draft") else ""),
+              f"- **URL:** {pr['html_url']}",
+              f"- **Author:** {author} ({association}"
+              + (", outside the repository" if not trusted else "") + ")",
+              f"- **Branches:** `{base['ref']}` ← `{pr['head']['ref']}`"
+              + (f" from the fork {pr['head']['repo']['full_name']}" if fork else "")
+              + f" at `{pr['head']['sha']}`",
+              f"- **Fetch the base:** `{fetch}`",
+              f"- **Size:** +{pr.get('additions', 0)} −{pr.get('deletions', 0)} in "
+              f"{pr.get('changed_files', len(files))} files"]
     if pr["state"] != "open":
         flags.append(f"the pull request is {pr['state']}: confirm before reviewing it")
     if pr.get("draft"):
@@ -141,12 +270,8 @@ def render(pr, files, view, reviews, viewer, head_lines):
     out += [f"- #{i['number']} {i.get('url', '')}" for i in issues] or [
         "- none: find what asked for this change before judging whether it belongs"]
 
-    checks = view.get("statusCheckRollup") or []
-    failing = [c.get("name") or c.get("context") for c in checks
-               if (c.get("conclusion") or c.get("state") or "").upper()
-               in {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE"}]
-    pending = [c.get("name") or c.get("context") for c in checks
-               if c.get("__typename") == "CheckRun" and (c.get("status") or "") != "COMPLETED"]
+    failing = [c["name"] for c in checks if c["bucket"] in ("fail", "cancel")]
+    pending = [c["name"] for c in checks if c["bucket"] == "pending"]
     out += ["", f"## Checks ({len(checks)}: {len(failing)} failing, {len(pending)} pending)", ""]
     out += [f"- **fail** {n}" for n in failing] + [f"- **pending** {n}" for n in pending] or [
         "- nothing failing or pending" if checks else "- no checks ran on this pull request"]
@@ -160,14 +285,20 @@ def render(pr, files, view, reviews, viewer, head_lines):
         out.append(f"| `{f['filename']}` | {f.get('status')} | +{f.get('additions', 0)} "
                    f"−{f.get('deletions', 0)} | {mark} |")
     executes = [n for n, k in kinds.items() if k in ("executes", "lockfile")]
-    if executes and not trusted:
-        flags.append("code from outside the repository changes files that run on build, test, "
-                     "or install: " + ", ".join(f"`{n}`" for n in executes)
-                     + " — read them before running anything from this branch")
+    if not trusted and viewer != author:
+        flags.append("the author is outside the repository: read the whole diff before running "
+                     "anything from this branch" + (
+                         ", first the files that run on build, test, or install: "
+                         + ", ".join(f"`{n}`" for n in executes) if executes else ""))
     elif executes:
         out.append("")
         out.append("Files that run on build, test, or install: "
                    + ", ".join(f"`{n}`" for n in executes) + ".")
+    rules = [n for n, k in kinds.items() if k == "agent rules"]
+    if rules:
+        flags.append("changes what coding agents load as instructions: "
+                     + ", ".join(f"`{n}`" for n in rules) + " — take the project's rules from the "
+                     "base commit, and review this change like any other")
     hidden = [f["filename"] for f in files if "patch" not in f and f.get("status") != "removed"]
     if hidden:
         flags.append("no diff from the API for " + ", ".join(f"`{n}`" for n in hidden)
@@ -186,20 +317,30 @@ def render(pr, files, view, reviews, viewer, head_lines):
 
     out += ["", f"## Reviews already left ({len(reviews)})", ""]
     for r in reviews:
-        body = " ".join((r.get("body") or "").split())
-        body = body if len(body) <= 160 else body[:159] + "…"
-        out.append(f"- **{(r.get('user') or {}).get('login', '?')}** {r.get('state')} "
-                   f"{(r.get('submitted_at') or '')[:10]}" + (f": {body}" if body else ""))
+        out.append(f"- {who(r)} {r.get('state')} {(r.get('submitted_at') or '')[:10]} at "
+                   f"`{r.get('commit_id') or 'unknown commit'}`")
+        if (r.get("body") or "").strip():
+            out += ["", cited(r["body"], r.get("html_url")), ""]
     if not reviews:
         out.append("- none")
+
+    out += thread_section(threads)
+    still_open = sum(1 for t in threads if not t["isResolved"])
+    if still_open:
+        flags.append(f"{still_open} inline thread(s) still open: do not repeat them; say whether "
+                     "the change addresses each")
+    out += ["", f"## Conversation ({len(talk)})"]
+    for c in talk:
+        out += ["", f"{who(c)} · {(c.get('created_at') or '')[:10]} · {c.get('html_url')}", "",
+                cited(c.get("body"), c.get("html_url"))]
 
     out += ["", "## Description", ""]
     out.append("\n".join("> " + line for line in (pr.get("body") or "").strip().splitlines())
                or "> (empty)")
     if not (pr.get("body") or "").strip():
         flags.append("no description: ask what the change is for and how it was tested")
-    out += ["", "## Flags", ""] + ([f"- ⚠️ {f}" for f in flags] or ["- none"])
-    return "\n".join(out) + "\n"
+    header += ["", "## Flags", ""] + ([f"- ⚠️ {f}" for f in flags] or ["- none"])
+    return "\n".join(header + out) + "\n"
 
 
 def main(argv):
@@ -213,19 +354,20 @@ def main(argv):
         if not repo:
             repo = gh(args.gh, "repo", "view", "--json", "nameWithOwner")["nameWithOwner"]
         pr = gh(args.gh, "api", f"repos/{repo}/pulls/{number}")
-        files = [f for page in gh(args.gh, "api", f"repos/{repo}/pulls/{number}/files",
-                                  "--paginate", "--slurp") for f in page]
+        files = rest(args.gh, f"repos/{repo}/pulls/{number}/files")
         view = gh(args.gh, "pr", "view", str(number), "-R", repo, "--json",
-                  "closingIssuesReferences,statusCheckRollup")
-        reviews = [r for page in gh(args.gh, "api", f"repos/{repo}/pulls/{number}/reviews",
-                                    "--paginate", "--slurp") for r in page]
+                  "closingIssuesReferences")
+        reviews = rest(args.gh, f"repos/{repo}/pulls/{number}/reviews")
+        talk = rest(args.gh, f"repos/{repo}/issues/{number}/comments")
+        checks = read_checks(args.gh, repo, number)
+        threads = read_threads(args.gh, repo, number)
         viewer = gh(args.gh, "api", "user").get("login")
         head_lines = {f["filename"]: lines_at(args.gh, repo, f["filename"], pr["head"]["sha"])
                       for f in files if may_cross(f)}
     except (ValueError, GhError, KeyError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    print(render(pr, files, view, reviews, viewer, head_lines), end="")
+    print(render(pr, files, view, reviews, talk, viewer, head_lines, checks, threads), end="")
     return 0
 
 
