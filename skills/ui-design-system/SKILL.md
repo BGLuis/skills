@@ -1,6 +1,6 @@
 ---
 name: ui-design-system
-description: Provides sourced, numeric rules for UI visual consistency -- color scales and semantic tokens, spacing/sizing grids, border-radius proportions, and typography scales. Use when generating or reviewing UI code (CSS, Tailwind classes, design tokens, component styles) and the user asks to make an interface consistent, choose a color palette, fix spacing, size border-radius, set up a type scale, or audit an existing UI for visual inconsistency or contrast issues. Do NOT use for backend logic, framework build/config setup (e.g. tailwind.config.js internals), brand/logo identity design, or full visual mockups in a design tool.
+description: Provides sourced, numeric rules for consistent UI — color scales and semantic tokens, spacing grids, border-radius, and type scales. Use when generating or reviewing UI code (CSS, Tailwind, design tokens) and the user asks to choose a palette, fix spacing, size border-radius, set up a type scale, or audit an interface for visual inconsistency or contrast. Do NOT use for backend logic, framework build setup, brand or logo design, or full mockups in a design tool.
 ---
 
 # UI Design System Rules

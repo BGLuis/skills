@@ -1,6 +1,6 @@
 ---
 name: technical-diagrams
-description: Draws Mermaid diagrams — flowcharts, sequence, state, and ER diagrams, system context and container views — embedded in Markdown that GitHub renders, to make technical reports, pull request descriptions, ARCHITECTURE.md, design docs, and ADRs easier to understand. Picks the diagram type from the question the reader brings, reads the code before drawing, anchors every node to a file, line, or symbol in a comment, keeps each figure small enough to read, and validates anchors, budget, and syntax with a script and a real render before handing it off. Use when the user asks for a flowchart, diagram, sequence, architecture view, or before/after picture of a flow, or when a report or pull request needs a graph rather than more paragraphs. Do NOT use for charts of data or metrics, diagrams in Figma or FigJam, UI mockups, a linear flow of three or four steps (that is a numbered list), images for Confluence, PDF, or slides, or writing the report or pull request itself (technical-report writes reports).
+description: Draws Mermaid diagrams that GitHub renders (flowchart, sequence, state, ER, architecture) for reports, pull requests, ARCHITECTURE.md, design docs, and ADRs, each node anchored in the code. Use when the user asks for a diagram, a flowchart, an architecture view, or a before/after picture of a flow. Do NOT use for charts of data or metrics, Figma or FigJam diagrams, UI mockups, images for PDF or slides, or writing the report itself (technical-report).
 ---
 
 # Technical Diagrams

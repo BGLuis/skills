@@ -1,6 +1,6 @@
 ---
 name: github-actions
-description: Writes, reviews, hardens, and speeds up GitHub Actions workflows (the YAML under .github/workflows/, composite actions, reusable workflows) for security and for maximum speed at minimum runner minutes and cost. Use when the user asks to create a CI or CD pipeline, add a job or matrix, fix a failing, slow, or expensive workflow, cut Actions minutes or billing, cache dependencies, choose runners, decide which branches or events run which jobs (for example release or binary builds running on every pull request), set up releases or deployments, configure secrets, permissions, or OIDC, or review an existing workflow for security. Do NOT use for GitLab CI, Jenkins, CircleCI, or other CI systems, for Dockerfile authoring (that is docker-optimizer), or for writing the tests the pipeline runs (that is testing-strategy).
+description: Writes, reviews, hardens, and speeds up GitHub Actions workflows (.github/workflows/, composite actions, reusable workflows). Use when the user asks to create a CI or CD pipeline, fix a failing, slow, or expensive workflow, choose which events run which jobs, add a matrix or a cache, set up releases or deployments, or configure secrets, permissions, or OIDC. Do NOT use for other CI systems (GitLab CI, Jenkins), Dockerfiles (docker-optimizer), or the tests the pipeline runs (testing-strategy).
 ---
 
 # GitHub Actions

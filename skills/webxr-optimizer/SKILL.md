@@ -1,6 +1,6 @@
 ---
 name: webxr-optimizer
-description: Builds, reviews, optimizes, and debugs WebXR (VR/AR) websites made with three.js, React Three Fiber/@react-three/xr, or the raw WebXR API so they hold frame rate and work on Meta Quest Browser, Apple Vision Pro (Safari/visionOS), Android XR, and Chrome on ARCore phones. Use when the user reports low FPS, judder, or stutter in a headset, wants a WebXR scene faster, migrates off WebVR or deprecated three.js / @react-three/xr APIs, hits input that works on one device but not another (Vision Pro pinch, hands, phone taps), sees a session that will not start, asks which XR features a device supports, needs an AR fallback for iPhone, or wants to test WebXR without a headset. Do NOT use for 2D page-load speed or Core Web Vitals (that is web-performance-optimizer), native Unity/Unreal/visionOS/Android apps, A-Frame- or Babylon.js-specific APIs, or pure visual design.
+description: Builds, reviews, optimizes, and debugs WebXR (VR/AR) sites in three.js, React Three Fiber, or the raw WebXR API, for Meta Quest, Apple Vision Pro, Android XR, and ARCore phones. Use when the user reports low FPS or judder in a headset, input that fails on one device, or a session that will not start, migrates off WebVR, or needs an AR fallback for iPhone. Do NOT use for 2D page speed (web-performance-optimizer), native Unity, Unreal, or visionOS apps, A-Frame, or Babylon.js.
 ---
 
 # WebXR Optimizer

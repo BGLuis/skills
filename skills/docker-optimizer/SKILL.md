@@ -1,6 +1,6 @@
 ---
 name: docker-optimizer
-description: Generates, reviews, and tunes Dockerfiles, .dockerignore, and docker-compose.yml for small images, fast cached builds, hardened containers, and maximum performance under tight CPU/memory limits. Use whenever the user asks to write, review, harden, or optimize a Dockerfile, compose file, or container image, asks why a Docker build is slow or an image is too large, or asks how to size container resources (memory/CPU limits, workers, heap, GOMAXPROCS). Do NOT use for Kubernetes manifests/Helm, CI/CD pipeline YAML (that is github-actions), or application code unrelated to containerization.
+description: Generates, reviews, and tunes Dockerfiles, .dockerignore, and docker-compose.yml for small images, fast cached builds, hardened containers, and tight CPU/memory limits. Use when the user asks to write, review, harden, or optimize a Dockerfile, compose file, or container image, why a Docker build is slow or an image is too large, or how to size a container (memory, CPU, workers, heap, GOMAXPROCS). Do NOT use for Kubernetes or Helm, CI/CD pipelines (github-actions), or application code.
 ---
 
 # Docker Optimizer
