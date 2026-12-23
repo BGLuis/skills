@@ -171,9 +171,10 @@ Write it with `references/comments.md` into a draft file outside the repository
   smaller ones; a **Dependencies** line with what the four research checks found; what was run and
   what was not; and the verdict. Never a blanket claim ("follows
   all the guidelines") — name what was checked.
-- **The verdict**: `REQUEST_CHANGES` when any finding is blocking, `APPROVE` when none is and the
-  change improves the project, `COMMENT` when the open points are questions or the review could
-  not cover enough to approve. The language is the repository's, or the one the user asks for.
+- **The verdict**: `REQUEST_CHANGES` when any finding is blocking; `APPROVE` when none is and the
+  change improves the project, even with non-blocking points left; `COMMENT` when the answer to a
+  question could change the verdict, or the review could not cover enough to approve. The language
+  is the repository's, or the one the user asks for.
 
 ## 7. Preview and post — after the user's yes
 
