@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Lists the dependencies a branch adds or changes, and what is known against each version.
 
-Compares the lockfiles of BASE and HEAD in a local clone, then, for every package added or
-moved to a new version, asks the public registries for the latest release and whether this
-version is yanked or deprecated, and asks OSV (osv.dev) for known vulnerabilities.
+Compares the lockfiles of HEAD with those of the commit where it left BASE, in a local clone;
+what BASE changed since then is not the branch's. Then, for every package added or moved to a
+new version, asks the public registries for the latest release and whether this version is
+yanked or deprecated, and asks OSV (osv.dev) for known vulnerabilities.
 
-Parsed: Cargo.lock (crates.io), package-lock.json (npm), uv.lock and poetry.lock (PyPI),
-requirements*.txt pinned with `==` (PyPI), go.sum (Go). Any other lockfile that changed, and
-any manifest that changed without its lockfile, is listed for reading by hand. Only package
-names and versions leave the machine, and only for public registries.
+Parsed: Cargo.lock (crates.io), package-lock.json and npm-shrinkwrap.json (npm), uv.lock and
+poetry.lock (PyPI), requirements and constraints files pinned with `==` (PyPI), go.sum (Go).
+Any other lockfile that changed, and any manifest that changed without its lockfile, is listed
+for reading by hand. Only package names and versions leave the machine, and only for public
+registries.
 
 Usage: python3 dependency_diff.py --base REF --head REF [--repo DIR] [--offline]
        [--max-lookups N]
@@ -29,9 +31,16 @@ from pathlib import PurePosixPath
 
 USER_AGENT = "review-pull-requests-skill (dependency_diff.py)"
 LOCK_PARSERS = {}
-OTHER_LOCKS = {"pnpm-lock.yaml", "yarn.lock", "Gemfile.lock", "composer.lock", "bun.lockb"}
-MANIFESTS = {"Cargo.toml": "Cargo.lock", "package.json": "package-lock.json",
-             "pyproject.toml": "uv.lock", "go.mod": "go.sum"}
+# By the shape of the name, since a new tool brings a new one. Any YAML in the workflows folder is
+# a workflow, whatever its name: `gh aw` compiles them to a `.lock.yml`.
+OTHER_LOCKS = re.compile(
+    r"^(?!\.github/workflows/[^/]+\.ya?ml$)(.*/)?"
+    r"([^/]+\.lock(b|file)?|[^/]*[-.]lock\.(json|ya?ml|toml|hcl)|pylock(\.[^/.]+)?\.toml|"
+    r"go\.work\.sum|Package\.resolved)$")
+MANIFESTS = {"Cargo.toml": r"Cargo\.lock", "go.mod": r"go\.sum",
+             "pyproject.toml": r"(uv|poetry|pdm|pixi)\.lock|pylock(\..+)?\.toml",
+             "package.json": r"package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|"
+                             r"yarn\.lock|bun\.lockb?"}
 
 
 def lock_parser(*names):
@@ -42,77 +51,91 @@ def lock_parser(*names):
     return register
 
 
+def by_package(entries):
+    """{(ecosystem, name): {version, …}}: a lockfile can hold several versions of a package."""
+    found = {}
+    for ecosystem, name, version in entries:
+        found.setdefault((ecosystem, name), set()).add(version)
+    return found
+
+
 @lock_parser("Cargo.lock")
 def parse_cargo(text):
-    data = tomllib.loads(text)
-    return {("crates.io", p["name"]): p["version"] for p in data.get("package", [])
-            if str(p.get("source", "")).startswith("registry+")}
+    return by_package(("crates.io", p["name"], p["version"])
+                      for p in tomllib.loads(text).get("package", [])
+                      if str(p.get("source", "")).startswith("registry+"))
 
 
-@lock_parser("package-lock.json")
-def parse_npm(text):
-    data = json.loads(text)
-    found = {}
-    for key, meta in (data.get("packages") or {}).items():
-        if "node_modules/" in key and meta.get("version") and not meta.get("link"):
-            found[("npm", key.rsplit("node_modules/", 1)[1])] = meta["version"]
-    for name, meta in (data.get("dependencies") or {}).items():  # lockfileVersion 1
+def npm_tree(node):
+    for folder, meta in (node.get("dependencies") or {}).items():
         if isinstance(meta, dict) and meta.get("version"):
-            found.setdefault(("npm", name), meta["version"])
-    return found
+            alias = re.fullmatch(r"npm:(.+)@([^@]+)", meta["version"])
+            yield "npm", *(alias.groups() if alias else (folder, meta["version"]))
+            yield from npm_tree(meta)
+
+
+@lock_parser("package-lock.json", "npm-shrinkwrap.json")
+def parse_npm(text):
+    """An aliased package sits in a folder of another name: what counts is what it installs."""
+    data = json.loads(text)
+    if not data.get("packages"):  # lockfileVersion 1 nests the copies instead of listing them
+        return by_package(npm_tree(data))
+    return by_package(("npm", meta.get("name") or key.rsplit("node_modules/", 1)[1],
+                       meta["version"]) for key, meta in data["packages"].items()
+                      if "node_modules/" in key and meta.get("version") and not meta.get("link"))
 
 
 @lock_parser("uv.lock", "poetry.lock")
 def parse_python_lock(text):
-    data = tomllib.loads(text)
-    found = {}
-    for p in data.get("package", []):
+    entries = []
+    for p in tomllib.loads(text).get("package", []):
         source = p.get("source") or {}
         if isinstance(source, dict) and set(source) & {"editable", "virtual", "path", "git",
                                                         "directory"}:
             continue
         if p.get("name") and p.get("version"):
-            found[("PyPI", p["name"].lower())] = p["version"]
-    return found
+            entries.append(("PyPI", p["name"].lower(), p["version"]))
+    return by_package(entries)
 
 
 @lock_parser("go.sum")
 def parse_go_sum(text):
-    found = {}
-    for line in text.splitlines():
-        parts = line.split()
-        if len(parts) == 3:
-            found[("Go", parts[0])] = parts[1].removesuffix("/go.mod")
-    return found
+    """Skips the `/go.mod` lines: Go read that version only to choose the build's versions."""
+    lines = [line.split() for line in text.splitlines()]
+    return by_package(("Go", parts[0], parts[1]) for parts in lines
+                      if len(parts) == 3 and not parts[1].endswith("/go.mod"))
 
 
 def parse_requirements(text):
-    found = {}
-    for line in text.splitlines():
-        m = re.match(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)(\[[^\]]*\])?\s*==\s*([^\s;#]+)", line)
-        if m:
-            found[("PyPI", m.group(1).lower())] = m.group(3)
-    return found
+    pins = re.findall(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?\s*==\s*([^\s;#]+)", text,
+                      re.M)
+    return by_package(("PyPI", name.lower(), version) for name, version in pins)
 
 
 def parser_for(path):
     name = PurePosixPath(path).name
     if name in LOCK_PARSERS:
         return LOCK_PARSERS[name]
-    if re.fullmatch(r"requirements[^/]*\.txt", name):
+    if re.search(r"(^|/)([^/]*(requirements|constraints)[^/]*|requirements/[^/]+)\.txt$", path):
         return parse_requirements
     return None
 
 
 def git(repo, *args):
     out = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True,
-                         timeout=60, check=False)
-    return out.returncode, out.stdout
+                         errors="replace", timeout=60, check=False)
+    if out.returncode != 0:  # `merge-base` says nothing when it finds none
+        why = out.stderr.strip() or ("no common commit (a shallow clone needs "
+                                     "`git fetch --unshallow`)")
+        raise RuntimeError(f"`git {' '.join(args)}` failed in {repo}: {why}")
+    return out.stdout
 
 
 def file_at(repo, ref, path):
-    code, text = git(repo, "show", f"{ref}:{path}")
-    return text if code == 0 else ""
+    try:
+        return git(repo, "show", f"{ref}:{path}")
+    except RuntimeError:  # the file does not exist on that side
+        return ""
 
 
 def version_key(version):
@@ -124,6 +147,25 @@ def breaking_part(version):
     """The part of a version whose change breaks compatibility: 1.x.y → (1,), 0.3.y → (0, 3)."""
     key = version_key(version)
     return key[:1] if key and key[0] > 0 else key[:2]
+
+
+def version_changes(before, after):
+    """(old, new) for each version of one package that moved, came, or went (None on that side).
+
+    A version is paired first with the one that replaced it in the same compatible range.
+    """
+    gone = sorted(before - after, key=version_key)
+    come = sorted(after - before, key=version_key)
+    moved = []
+    for old in gone[::-1]:
+        new = next((v for v in come[::-1] if breaking_part(v) == breaking_part(old)), None)
+        if new:
+            moved.append((old, new))
+            gone.remove(old)
+            come.remove(new)
+    while gone and come:
+        moved.append((gone.pop(), come.pop()))
+    return [*moved, *((old, None) for old in gone), *((None, new) for new in come)]
 
 
 def fetch_json(url, body=None):
@@ -175,15 +217,13 @@ def advisories(packages):
 
 
 def changes(repo, base, head):
-    code, names = git(repo, "diff", "--name-only", f"{base}...{head}")
-    if code != 0:
-        raise RuntimeError(f"git cannot diff {base}...{head} in {repo}")
-    changed = [n for n in names.splitlines() if n]
+    base = git(repo, "merge-base", base, head).strip()
+    changed = [n for n in git(repo, "diff", "--name-only", "-z", base, head).split("\0") if n]
     rows, unparsed, parsed = [], [], []
     for path in changed:
         parse = parser_for(path)
         if parse is None:
-            if PurePosixPath(path).name in OTHER_LOCKS:
+            if OTHER_LOCKS.search(path):
                 unparsed.append(path)
             continue
         try:
@@ -194,25 +234,24 @@ def changes(repo, base, head):
             continue
         parsed.append(path)
         for key in sorted(set(before) | set(after)):
-            old, new = before.get(key), after.get(key)
-            if old == new:
-                continue
-            if old is None:
-                kind = "added"
-            elif new is None:
-                kind = "removed"
-            elif version_key(new) < version_key(old):
-                kind = "downgraded"
-            else:
-                kind = "upgraded"
-            rows.append({"lockfile": path, "ecosystem": key[0], "name": key[1], "old": old,
-                         "new": new, "kind": kind})
+            had, has = before.get(key, set()), after.get(key, set())
+            for old, new in version_changes(had, has):
+                if old is None:
+                    kind = "added"
+                elif new is None:
+                    kind = "removed"
+                elif version_key(new) < version_key(old):
+                    kind = "downgraded"
+                else:
+                    kind = "upgraded"
+                rows.append({"lockfile": path, "ecosystem": key[0], "name": key[1], "old": old,
+                             "new": new, "kind": kind,
+                             "kept": sorted(had & has, key=version_key)})
     changed_names = {PurePosixPath(n).name for n in changed}
     orphan_manifests = []
     for path in changed:
         lock = MANIFESTS.get(PurePosixPath(path).name)
-        locks = {"uv.lock", "poetry.lock"} if lock == "uv.lock" else {lock}
-        if lock and not locks & changed_names:
+        if lock and not any(re.fullmatch(lock, name) for name in changed_names):
             orphan_manifests.append(path)
     return rows, unparsed, orphan_manifests, parsed
 
@@ -247,6 +286,8 @@ def render(rows, unparsed, orphans, offline, max_lookups, parsed=()):
         for r in rows:
             change = {"added": f"+ {r['new']}", "removed": f"− {r['old']}"}.get(
                 r["kind"], f"{r['old']} → {r['new']} ({r['kind']})")
+            if r["kept"]:
+                change += f" (also locked: {', '.join(r['kept'])})"
             out.append(f"| `{r['lockfile']}` | {r['ecosystem']} `{r['name']}` | {change} | "
                        f"{r.get('latest') or '—'} | {r.get('status') or '—'} | "
                        f"{', '.join(r.get('advisories') or []) or '—'} |")

@@ -37,11 +37,12 @@ Run all four on every review that touches code; say in the summary which were do
 
 ```bash
 python3 <skill-directory>/scripts/dependency_diff.py --repo <worktree> \
-  --base origin/<base> --head HEAD
+  --base <base SHA> --head HEAD
 ```
 
-It reads the lockfiles of base and head and prints each package added, upgraded, downgraded, or
-removed, with the latest release, whether this version is yanked or deprecated, and the OSV
+It compares the lockfiles of the head with those of the commit where the branch left the base, and
+prints each version added, upgraded, downgraded, or removed (a lockfile can hold several of one
+package), with the latest release, whether this version is yanked or deprecated, and the OSV
 advisories against it. For each flag, decide:
 
 - **An advisory** on a version the change adds or keeps: read it — does the vulnerable code path
