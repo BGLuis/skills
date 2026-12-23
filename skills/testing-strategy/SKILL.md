@@ -1,6 +1,6 @@
 ---
 name: testing-strategy
-description: Writes new tests, audits existing test suites, and makes suites fast and cheap to run — each test must be able to fail when the business rule it guards changes, and the suite must get maximum signal from minimum CPU, memory, and CI time. Use when the user asks to write, add, or improve tests, asks what to test for a feature, reports a flaky or slow suite, wants tests to run faster or use fewer resources, asks whether coverage is meaningful, or asks for a review of an existing test file. Covers unit, integration, and end-to-end levels across JavaScript/TypeScript, Python, Go, and Rust. Do NOT use for writing the production code under test, for CI pipeline configuration (workflow YAML, runners, job matrices, caching) — this skill supplies the test-runner flags, not the pipeline — or for load and performance benchmarking of the application itself.
+description: Writes tests, audits test suites, and makes them fast and cheap to run, so that each test fails when the business rule it guards changes. Covers unit, integration, and end-to-end tests in JavaScript/TypeScript, Python, Go, and Rust. Use when the user asks to write, improve, or review tests, what to test, about a flaky or slow suite, or whether coverage is meaningful. Do NOT use for the production code under test, CI pipelines (github-actions), or load testing.
 ---
 
 # Testing Strategy

@@ -1,6 +1,6 @@
 ---
 name: technical-report
-description: Produces structured technical reports in docs/reports/ covering impacts, gains, results, steps, and implementation details, always anchored in verifiable file:line evidence and grounded in the official documentation of the installed version, in precedents from the codebase itself, and in reference examples. Writes the report in the language the repository asks for, or asks the user. Use when the user asks for a technical report, a feasibility analysis, a performance or usability audit of a module, a detailed implementation or validation plan, or documentation of work just completed. Do NOT use for README, API documentation, changelog, code comments, commit messages, Pull Request descriptions, business reports with no basis in code, or when the user wants the result as GitHub issues instead of a file (that is technical-issues). Requires the technical-diagrams skill.
+description: Writes technical reports, feasibility analyses, performance or usability audits, and implementation or validation plans in docs/reports/, anchored in file:line evidence and in the docs of the installed version. Use when the user asks for one of these, or to document work just completed. Do NOT use for README, API docs, changelogs, commit messages, pull request descriptions, business reports, or when the user wants GitHub issues instead (technical-issues). Requires technical-diagrams.
 compatibility: "Requires skills: technical-diagrams"
 ---
 

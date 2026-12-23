@@ -1,6 +1,6 @@
 ---
 name: github-repo-setup
-description: Inicializa e padroniza os arquivos de documentação e comunidade de um repositório GitHub (README em um ou dois idiomas, LICENSE, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, CHANGELOG, templates de Issue e Pull Request, FUNDING.yml e CODEOWNERS), de forma interativa, com badges e banners exclusivamente do shieldcn.dev. Use quando o usuário pedir para gerar a documentação de um projeto, criar ou traduzir um README, escolher uma licença ou configurar os arquivos da comunidade de um repositório. NÃO use para escrever documentação técnica interna, comentários de código, docstrings, sites de documentação (Docusaurus, MkDocs) ou para configurar workflows de CI/CD.
+description: Cria e padroniza os arquivos de documentação e comunidade de um repositório GitHub (README em um ou dois idiomas, LICENSE, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, CHANGELOG, templates de Issue e Pull Request, FUNDING.yml, CODEOWNERS), com badges do shieldcn.dev. Use quando o usuário pedir para criar ou traduzir um README, escolher uma licença ou configurar esses arquivos. NÃO use para documentação técnica interna, docstrings, sites de documentação ou workflows de CI/CD.
 compatibility: >-
   Requires outbound network access to api.github.com (license text),
   www.contributor-covenant.org (code of conduct) and shieldcn.dev (badge

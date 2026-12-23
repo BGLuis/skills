@@ -31,6 +31,7 @@ O ficheiro `SKILL.md` DEVE iniciar obrigatoriamente com o frontmatter YAML (byte
 *   `description`: **O gatilho semântico**. 
     *   **Escopo inegociável:** O que a skill faz.
     *   **Limites Negativos explícitos:** "NÃO utilize para..." (Mitigação crítica contra superativação/falsos positivos e subativação/falsos negativos).
+    *   **Curta, com o gatilho primeiro:** no máximo 500 caracteres. O Claude Code lista todas as skills instaladas em 1% da janela de contexto e corta as descrições que não cabem, a começar pelas menos usadas, das quais pode restar só o início. Ponha nos primeiros 100 caracteres o que a skill faz, com as palavras que o utilizador escreveria; os passos do processo ficam no corpo.
 *   **Portabilidade (obrigatório):** estas skills correm em Claude Code, Gemini CLI e Copilot CLI, que têm nomes de ferramentas diferentes. NUNCA escreva nomes de tools específicos (`write_to_file`, `view_file`, `Read`, `Edit`, `Bash`) nem o campo `allowed-tools` — descreva a **acção** ("leia o ficheiro X", "pergunte ao utilizador"), não a ferramenta. Nunca use caminhos absolutos: refira ficheiros de apoio como caminhos relativos ao directório da skill.
 
 ### 2.2. Corpo das Instruções em Markdown
