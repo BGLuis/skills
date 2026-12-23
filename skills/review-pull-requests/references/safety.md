@@ -2,9 +2,10 @@
 
 Reviewing a pull request means checking out code from someone else and, usually, running it.
 Building, testing, and installing all execute code the branch controls: a build script, a test
-fixture, a `postinstall` hook, a git hook, a dependency it pins. GitHub's guidance on
-`pull_request_target` names the same chain for CI — a checkout of the head is harmless, the next
-step that builds or tests it runs the attacker's commands — and it applies on your machine too.
+fixture, a `postinstall` hook, a git hook, a dependency it pins. So does the checkout, in a
+repository that keeps its git hooks in a tracked folder. [GitHub's guidance for
+CI](https://docs.github.com/en/actions/reference/security/secure-use) draws the same line: a
+privileged workflow (`pull_request_target`) must not check out untrusted code.
 
 ## Contents
 
