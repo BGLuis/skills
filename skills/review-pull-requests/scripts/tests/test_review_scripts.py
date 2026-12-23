@@ -374,6 +374,7 @@ class PostReviewTest(Harness):
         self.assertEqual(code, 0, out)
         sent = state["posted"][0]
         self.assertEqual(sent["event"], "COMMENT")
+        self.assertEqual(sent["commit_id"], HEAD)  # the draft holds an abbreviated SHA
         self.assertEqual(sent["comments"][0]["start_line"], 10)
         self.assertEqual(sent["comments"][1]["side"], "LEFT")
         self.assertEqual(json.loads(path.read_text())["posted"]["url"], "https://g/review/99")
