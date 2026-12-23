@@ -2,7 +2,8 @@
 """Gathers what has to be known about GitHub issues before resolving them.
 
 For each issue: title, state, labels, milestone, type, parent, blockers, the pull
-requests that close it (with their state), the body, and the comments. An issue with
+requests that close it (with their state), the body, and the comments. These two are
+quoted, so nothing written on GitHub can pass for a line of this script. An issue with
 sub-issues also gets the order to work its whole tree in (what blocks comes first, a
 sub-issue comes after its own sub-issues), the ones left out of that order and why, and
 the same full context for every open sub-issue of its repository.
@@ -193,14 +194,17 @@ def header(gh, repo, issue, out):
     return flags
 
 
+def quote(text):
+    return "\n".join("> " + line for line in (text or "").strip().splitlines()) or "> (empty)"
+
+
 def content(issue, out):
-    out.extend(["", "## Body", "", (issue.get("body") or "").strip() or "(empty)"])
+    out.extend(["", "## Body", "", quote(issue.get("body"))])
     comments = issue.get("comments") or []
     out.extend(["", f"## Comments ({len(comments)})"])
     for c in comments:
         author = (c.get("author") or {}).get("login", "?")
-        out.extend(["", f"### {author} · {c.get('createdAt', '')[:10]}", "",
-                    (c.get("body") or "").strip()])
+        out.extend(["", f"### {author} · {c.get('createdAt', '')[:10]}", "", quote(c.get("body"))])
 
 
 def flag_section(flags, out):
