@@ -72,8 +72,12 @@ give each unit to its own agent. Each agent works in its own worktree, so no two
 working tree, an index, or a checked-out branch:
 
 ```bash
-git worktree add ../<repo>-<N> -b <branch> origin/<default>
+git check-ignore -q .claude/worktrees/x ||
+  echo '**/.claude/worktrees/' >> "$(git rev-parse --git-path info/exclude)"
+git worktree add .claude/worktrees/issue-<N> -b <branch> origin/<default>
 ```
+
+Run it yourself from the root of the clone, before starting the agents.
 
 Before delegating, predict the files each unit touches from the evidence of its issues. Two units
 that share a file run one after the other, in the same agent or in sequence: in parallel they
@@ -91,6 +95,9 @@ A delegated agent cannot ask the user anything, so the plan gate stays with you:
 4. You run step 10 for each unit: you start the reviewers, send the findings back to the agent that
    implemented the unit, and keep the ledger. Reviews of different units can run in parallel.
 
-Without parallel agents, work the units one after another in the same order. Leave the worktrees
-in place for the user to review; the report names each path, and `git worktree remove <path>`
-cleans one up after its branch is merged.
+Without parallel agents, work the units one after another in the same order.
+
+After step 10 of a unit, always remove its worktree from the root of the clone:
+`git worktree remove .claude/worktrees/issue-<N>`. The branch stays, and it is what the user
+reviews. When git refuses because something is uncommitted, commit what belongs to the unit; if you
+cannot tell, keep the worktree and report its path and what is in it.

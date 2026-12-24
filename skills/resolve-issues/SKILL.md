@@ -186,7 +186,7 @@ ends without a `CLEAN`, the unit is not finished, and the report says why.
 In the language of the conversation, per work unit, following `references/verification.md`
 (Report):
 
-- the branch, its worktree path when there is one, and its commits;
+- the branch and its commits, and the path of its worktree only when it had to be kept, with why;
 - each criterion with the check that ran and its result: ✅ met, ❌ failed, or not verified, with why;
 - the sources consulted with their version, and each divergence between the issue and the docs;
 - the review: the rounds, each finding with its answer, and the SHA the last reviewer found clean —

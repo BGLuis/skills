@@ -68,7 +68,7 @@ One block per work unit, in the language of the conversation:
 ```markdown
 ### perf/140-export-memory — epic #140: #141, #142
 
-- Worktree: `../shop-api-140` · base `origin/main` at `9f3e21a`
+- Base: `origin/main` at `9f3e21a`
 - Commits: `a1b2c3d fix(export): join the customer name in the main query (#141)` · `d4e5f6a perf(export): stream rows instead of loading the month (#142)`
 
 | # | Criterion | Check | Result |

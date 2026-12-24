@@ -53,10 +53,12 @@ and the references of the resolve-issues skill, and never starts the workflow of
      export GIT_CONFIG_COUNT=$((n + 1))
      <the "Fetch the base" command the script printed> &&
        git rev-parse FETCH_HEAD &&
-       git worktree add --detach ../<repo>-review<N> &&
-       cd ../<repo>-review<N> &&
+       { git check-ignore -q .claude/worktrees/x ||
+         echo '**/.claude/worktrees/' >> "$(git rev-parse --git-path info/exclude)"; } &&
+       git worktree add --detach .claude/worktrees/review<N> &&
+       cd .claude/worktrees/review<N> &&
        gh pr checkout <URL> --detach
-   ) && cd ../<repo>-review<N>
+   ) && cd .claude/worktrees/review<N>
    ```
 
    The full SHA it prints is the `<base SHA>` of the steps below. Keep the `&&`: if the worktree
@@ -65,9 +67,8 @@ and the references of the resolve-issues skill, and never starts the workflow of
    git: in a repository that keeps its hooks in a tracked folder, `git` would run the ones the
    pull request brings before anyone read them.
 
-   When the worktree is already there, remove it first, with
-   `git worktree remove --force ../<repo>-review<N>`: what an earlier review left in it would
-   change what you test.
+   When the worktree is already there, remove it first, with `git worktree remove --force
+   .claude/worktrees/review<N>`: what an earlier review left in it would change what you test.
 
 ## 1. Learn the yardstick
 
@@ -217,4 +218,5 @@ In the language of the conversation: the verdict and why; the findings by weight
 locations; what was run, what was probed, and what was not; whether the review was posted (its
 link) or is waiting for approval; and, for findings that are the project's own debt rather than the
 pull request's, a follow-up offered to the technical-issues skill. Then go back to the clone and
-remove the worktree, with its probes: `git worktree remove --force ../<repo>-review<N>`.
+always remove the worktree, with its probes:
+`git worktree remove --force .claude/worktrees/review<N>`.
